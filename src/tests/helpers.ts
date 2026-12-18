@@ -36,3 +36,31 @@ export async function eventually(
     }
   }
 }
+
+/** An in-memory Storage, with a hook to make setItem fail. */
+export function fakeLocalStorage() {
+  const data = new Map<string, string>();
+  return {
+    data,
+    failWith: null as Error | null,
+    getItem(k: string) {
+      return data.get(k) ?? null;
+    },
+    setItem(k: string, v: string) {
+      if (this.failWith) throw this.failWith;
+      data.set(k, String(v));
+    },
+    removeItem(k: string) {
+      data.delete(k);
+    },
+    clear() {
+      data.clear();
+    },
+    key(i: number) {
+      return [...data.keys()][i] ?? null;
+    },
+    get length() {
+      return data.size;
+    },
+  };
+}

@@ -1,9 +1,10 @@
 /**
  * View Store Factory
  *
- * Creates a grid-scoped bundle of Svelte stores and CRUD actions
- * backed by PGLite live queries. Each grid gets its own independent
- * store instance via initViewStore().
+ * Creates a grid-scoped bundle of Svelte stores and CRUD actions over a
+ * ViewStorage (#6). Each grid gets its own independent store instance via
+ * initViewStore(). The stores hold a cache of the grid's views and groups,
+ * refreshed after every write and whenever the storage reports a change.
  */
 
 import { writable, derived, get } from "svelte/store";
@@ -12,22 +13,17 @@ import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type {
   SavedView,
   SavedViewInput,
-  ViewRow,
   ViewStoreBundle,
   ViewActions,
   ViewGroup,
-  ViewGroupRow,
   ViewGroupInput,
   GroupActions,
 } from "../types.js";
-import { rowToView, VIEW_SELECT } from "../db/views.js";
-import * as viewDb from "../db/views.js";
-import { rowToGroup, GROUP_SELECT } from "../db/groups.js";
-import * as groupDb from "../db/groups.js";
-import { runViewMigrations } from "../db/migrations.js";
+import type { ViewStorage } from "../storage/types.js";
+import { pgliteViewStorage } from "../storage/pglite.js";
 import { VIEW_LIMIT, NAME_MAX, DESCRIPTION_MAX } from "../db/limits.js";
 
-// ─── Validation (the db layer enforces counts and name uniqueness) ──
+// ─── Validation (the storage enforces counts and name uniqueness) ──
 
 function viewName(name: string): string {
   const trimmed = name.trim();
@@ -58,36 +54,78 @@ function groupName(name: string): string {
   return trimmed;
 }
 
-/** Map the groups table's UNIQUE (grid_id, name) violation to a clear error. */
-function groupNameTaken(err: unknown, name: string): unknown {
-  return (err as { code?: string } | null)?.code === "23505"
-    ? new Error(`A group named "${name}" already exists`)
-    : err;
+// ─── Recent views (as the 0.2 SQL: last 7 days, newest first, top 5) ──
+
+const RECENT_DAYS = 7;
+const RECENT_COUNT = 5;
+
+function recentOf(views: SavedView[]): SavedView[] {
+  const since = Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000;
+  return views
+    .filter((v) => new Date(v.lastUsed).getTime() > since)
+    .sort(
+      (a, b) => new Date(b.lastUsed).getTime() - new Date(a.lastUsed).getTime(),
+    )
+    .slice(0, RECENT_COUNT);
+}
+
+// ─── The deprecated PGLite overload ──────────────────────────────
+
+let warnedPglite = false;
+
+function isPglite(arg: unknown): arg is PGliteWithLive {
+  const live = (arg as { live?: { query?: unknown } } | null)?.live;
+  return typeof live?.query === "function";
+}
+
+function toStorage(arg: ViewStorage | PGliteWithLive): ViewStorage {
+  if (!isPglite(arg)) return arg;
+  if (!warnedPglite) {
+    warnedPglite = true;
+    console.warn(
+      "[svelte-gridlite-views] initViewStore(db, gridId) is deprecated: " +
+        "use initViewStore(pgliteViewStorage(db), gridId). " +
+        "The PGLite overload will be removed in 0.4.0.",
+    );
+  }
+  return pgliteViewStorage(arg);
 }
 
 /**
  * Initialize the view management system for a specific grid.
- * Consumer calls this once per grid instance with their PGLite instance.
+ * Call it once per grid instance, with the storage that keeps its views:
+ * `pgliteViewStorage(db)`, `localStorageViewStorage()` or your own.
  *
- * Returns a store bundle scoped to the given gridId.
+ * Passing a PGLite instance directly still works for 0.3.x, with a warning.
  */
 export function initViewStore(
+  storage: ViewStorage,
+  gridId: string,
+): ViewStoreBundle;
+/** @deprecated Use `initViewStore(pgliteViewStorage(db), gridId)`; removed in 0.4.0. */
+export function initViewStore(
   db: PGliteWithLive,
+  gridId: string,
+): ViewStoreBundle;
+export function initViewStore(
+  storageOrDb: ViewStorage | PGliteWithLive,
   gridId: string,
 ): ViewStoreBundle {
   if (typeof window === "undefined") {
     throw new Error("svelte-gridlite-views requires a browser environment");
   }
+  const storage = toStorage(storageOrDb);
 
   // ─── Stores ───────────────────────────────────────────────────
 
   const savedViews = writable<SavedView[]>([]);
-  const recentViews = writable<SavedView[]>([]);
   const savedGroups = writable<ViewGroup[]>([]);
   const activeViewId = writable<string | null>(null);
   const activeViewModified = writable<boolean>(false);
   const ready = writable<boolean>(false);
   const error = writable<Error | null>(null);
+
+  const recentViews: Readable<SavedView[]> = derived(savedViews, recentOf);
 
   const activeView: Readable<SavedView | null> = derived(
     [savedViews, activeViewId],
@@ -95,69 +133,64 @@ export function initViewStore(
       $id ? ($views.find((v) => v.id === $id) ?? null) : null,
   );
 
-  // ─── Live query subscriptions ─────────────────────────────────
-
-  let allViewsUnsubscribe: (() => void) | null = null;
-  let recentViewsUnsubscribe: (() => void) | null = null;
-  let groupsUnsubscribe: (() => void) | null = null;
-
   let destroyed = false;
+  let unwatch: (() => void) | null = null;
 
-  // destroy() can run while init is still awaiting; each step checks the
-  // flag and releases what it just started, so no live query outlives it.
-  async function setupLiveQueries(): Promise<void> {
-    // All views for this grid
-    const allViewsResult = await db.live.query<ViewRow>(
-      `${VIEW_SELECT} WHERE grid_id = $1 ORDER BY name`,
-      [gridId],
-      (results) => {
-        savedViews.set(results.rows.map(rowToView));
-      },
-    );
-    allViewsUnsubscribe = allViewsResult.unsubscribe;
-    if (destroyed) return;
-    // Set initial data
-    savedViews.set(allViewsResult.initialResults.rows.map(rowToView));
+  // ─── Refresh ──────────────────────────────────────────────────
 
-    // Recent views (last 7 days, top 5)
-    const recentViewsResult = await db.live.query<ViewRow>(
-      `${VIEW_SELECT}
-			 WHERE grid_id = $1 AND last_used > NOW() - INTERVAL '7 days'
-			 ORDER BY last_used DESC LIMIT 5`,
-      [gridId],
-      (results) => {
-        recentViews.set(results.rows.map(rowToView));
-      },
-    );
-    recentViewsUnsubscribe = recentViewsResult.unsubscribe;
-    if (destroyed) return;
-    recentViews.set(recentViewsResult.initialResults.rows.map(rowToView));
+  // Each refresh takes a ticket; only the latest started may set the
+  // stores, so a slow, stale read never lands after a newer one. A refresh
+  // that was overtaken waits for the latest, so a write's own refresh
+  // never returns before the stores hold its result.
+  let ticket = 0;
+  let latest: Promise<void> = Promise.resolve();
 
-    // All groups for this grid, ordered by sort_order
-    const groupsResult = await db.live.query<ViewGroupRow>(
-      `${GROUP_SELECT} WHERE grid_id = $1 ORDER BY sort_order`,
-      [gridId],
-      (results) => {
-        savedGroups.set(results.rows.map(rowToGroup));
-      },
+  function refresh(): Promise<void> {
+    const mine = ++ticket;
+    const run = (async () => {
+      const [views, groups] = await Promise.all([
+        storage.loadViews(gridId),
+        storage.loadGroups(gridId),
+      ]);
+      if (destroyed) return;
+      if (mine !== ticket) {
+        await latest.catch(() => {});
+        return;
+      }
+      savedViews.set(views);
+      savedGroups.set(groups);
+    })();
+    latest = run;
+    return run;
+  }
+
+  /** A change reported by the storage: refresh, logging any failure. */
+  function onChange(): void {
+    refresh().catch((err) =>
+      console.error("[svelte-gridlite-views] Refresh failed:", err),
     );
-    groupsUnsubscribe = groupsResult.unsubscribe;
-    if (destroyed) return;
-    savedGroups.set(groupsResult.initialResults.rows.map(rowToGroup));
   }
 
   // ─── Initialization ───────────────────────────────────────────
 
   // A failed init leaves `ready` false and makes waitForReady() reject with
   // the error (#8). The promise itself never rejects, so an app that never
-  // calls waitForReady() gets no unhandled rejection.
+  // calls waitForReady() gets no unhandled rejection. destroy() can run
+  // while init is still awaiting: each step checks the flag, and a watch
+  // started after it is stopped at once.
   let initError: unknown = null;
   const initPromise = (async () => {
     try {
-      await runViewMigrations(db);
+      await storage.init?.();
       if (destroyed) return;
-      await setupLiveQueries();
+      await refresh();
       if (destroyed) return;
+      const stop = (await storage.watch?.(gridId, onChange)) ?? null;
+      if (destroyed) {
+        stop?.();
+        return;
+      }
+      unwatch = stop;
       ready.set(true);
     } catch (err) {
       initError = err;
@@ -172,6 +205,14 @@ export function initViewStore(
     if (initError) throw initError;
   }
 
+  /** Run a write, then refresh the stores from the storage. */
+  async function write<T>(run: () => Promise<T>): Promise<T> {
+    await whenReady();
+    const result = await run();
+    await refresh();
+    return result;
+  }
+
   // ─── Actions ──────────────────────────────────────────────────
 
   const actions: ViewActions = {
@@ -179,14 +220,29 @@ export function initViewStore(
       await whenReady();
       const name = viewName(input.name);
       checkDescription(input.description);
-      const view = await viewDb.saveView(db, gridId, { ...input, name });
-      return view;
+      const now = new Date().toISOString();
+      return write(() =>
+        storage.insertView(gridId, {
+          id: crypto.randomUUID(),
+          gridId,
+          name,
+          description: input.description?.trim() || undefined,
+          config: input.config,
+          originalQuery: input.originalQuery,
+          isDefault: false,
+          usageCount: 0,
+          lastUsed: now,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
     },
 
     async load(id: string): Promise<SavedView | undefined> {
-      await whenReady();
-      await viewDb.touchViewUsage(db, gridId, id);
-      const view = await viewDb.loadView(db, gridId, id);
+      const view = await write(async () => {
+        await storage.touchView(gridId, id);
+        return storage.loadView(gridId, id);
+      });
 
       if (view) {
         activeViewId.set(id);
@@ -195,7 +251,7 @@ export function initViewStore(
         console.warn("[svelte-gridlite-views] View not found:", id);
       }
 
-      return view;
+      return view ?? undefined;
     },
 
     async update(id: string, updates): Promise<void> {
@@ -203,13 +259,12 @@ export function initViewStore(
       const checked = { ...updates };
       if (checked.name !== undefined) checked.name = viewName(checked.name);
       checkDescription(checked.description);
-      await viewDb.updateView(db, gridId, id, checked);
+      await write(() => storage.updateView(gridId, id, checked));
       activeViewModified.set(false);
     },
 
     async delete(id: string): Promise<void> {
-      await whenReady();
-      await viewDb.deleteView(db, gridId, id);
+      await write(() => storage.deleteView(gridId, id));
 
       if (get(activeViewId) === id) {
         activeViewId.set(null);
@@ -219,7 +274,8 @@ export function initViewStore(
 
     async rename(id: string, newName: string): Promise<void> {
       await whenReady();
-      await viewDb.updateView(db, gridId, id, { name: viewName(newName) });
+      const name = viewName(newName);
+      await write(() => storage.updateView(gridId, id, { name }));
     },
 
     markModified(): void {
@@ -233,7 +289,7 @@ export function initViewStore(
 
     async nameExists(name: string, excludeId?: string): Promise<boolean> {
       await whenReady();
-      return viewDb.nameExists(db, gridId, name, excludeId);
+      return get(savedViews).some((v) => v.name === name && v.id !== excludeId);
     },
 
     async getStorageStats(): Promise<{
@@ -242,7 +298,7 @@ export function initViewStore(
       percentFull: number;
     }> {
       await whenReady();
-      const count = await viewDb.getViewCount(db, gridId);
+      const count = get(savedViews).length;
       return {
         count,
         limit: VIEW_LIMIT,
@@ -251,18 +307,17 @@ export function initViewStore(
     },
 
     async setDefaultView(id: string): Promise<void> {
-      await whenReady();
-      await viewDb.setDefaultView(db, gridId, id);
+      await write(() => storage.setDefaultView(gridId, id));
     },
 
     async loadDefaultView(): Promise<SavedView | undefined> {
       await whenReady();
-      const view = await viewDb.loadDefaultView(db, gridId);
+      const view = await storage.loadDefaultView(gridId);
       if (view) {
         activeViewId.set(view.id);
         activeViewModified.set(false);
       }
-      return view;
+      return view ?? undefined;
     },
 
     async waitForReady(): Promise<void> {
@@ -276,52 +331,50 @@ export function initViewStore(
     async createGroup(input: ViewGroupInput): Promise<ViewGroup> {
       await whenReady();
       const name = groupName(input.name);
-      let group: ViewGroup;
-      try {
-        group = await groupDb.createGroup(db, gridId, { ...input, name });
-      } catch (err) {
-        throw groupNameTaken(err, name);
-      }
-      return group;
+      const now = new Date().toISOString();
+      return write(() =>
+        storage.insertGroup(gridId, {
+          id: crypto.randomUUID(),
+          gridId,
+          name,
+          icon: input.icon,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
     },
 
     async renameGroup(id: string, newName: string): Promise<void> {
       await whenReady();
       const name = groupName(newName);
-      try {
-        await groupDb.renameGroup(db, gridId, id, name);
-      } catch (err) {
-        throw groupNameTaken(err, name);
-      }
+      await write(() => storage.renameGroup(gridId, id, name));
     },
 
     async updateGroupIcon(id: string, icon: string | null): Promise<void> {
-      await whenReady();
-      await groupDb.updateGroupIcon(db, gridId, id, icon);
+      await write(() => storage.updateGroupIcon(gridId, id, icon));
     },
 
     async deleteGroup(id: string): Promise<void> {
-      await whenReady();
-      // FK ON DELETE SET NULL handles ungrouping views
-      await groupDb.deleteGroup(db, gridId, id);
+      // The storage ungroups the group's views.
+      await write(() => storage.deleteGroup(gridId, id));
     },
 
     async reorderGroups(orderedIds: string[]): Promise<void> {
-      await whenReady();
-      await groupDb.reorderGroups(db, gridId, orderedIds);
+      await write(() => storage.reorderGroups(gridId, orderedIds));
     },
 
     async moveViewToGroup(
       viewId: string,
       groupId: string | null,
     ): Promise<void> {
-      await whenReady();
-      await groupDb.moveViewToGroup(db, gridId, viewId, groupId);
+      await write(() => storage.moveViewToGroup(gridId, viewId, groupId));
     },
 
     async groupNameExists(name: string, excludeId?: string): Promise<boolean> {
       await whenReady();
-      return groupDb.groupNameExists(db, gridId, name, excludeId);
+      return get(savedGroups).some(
+        (g) => g.name === name && g.id !== excludeId,
+      );
     },
   };
 
@@ -330,9 +383,8 @@ export function initViewStore(
   async function destroy(): Promise<void> {
     destroyed = true;
     await initPromise;
-    allViewsUnsubscribe?.();
-    recentViewsUnsubscribe?.();
-    groupsUnsubscribe?.();
+    unwatch?.();
+    unwatch = null;
   }
 
   return {

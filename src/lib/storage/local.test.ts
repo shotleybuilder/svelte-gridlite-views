@@ -2,40 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { localStorageViewStorage } from "./local.js";
 import type { ViewStorage } from "./types.js";
 import { storageContract, viewRecord } from "../../tests/storage-contract.js";
+import { fakeLocalStorage } from "../../tests/helpers.js";
 
-/** An in-memory Storage, with a hook to make setItem fail. */
-function fakeStorage() {
-  const data = new Map<string, string>();
-  return {
-    data,
-    failWith: null as Error | null,
-    getItem(k: string) {
-      return data.get(k) ?? null;
-    },
-    setItem(k: string, v: string) {
-      if (this.failWith) throw this.failWith;
-      data.set(k, String(v));
-    },
-    removeItem(k: string) {
-      data.delete(k);
-    },
-    clear() {
-      data.clear();
-    },
-    key(i: number) {
-      return [...data.keys()][i] ?? null;
-    },
-    get length() {
-      return data.size;
-    },
-  };
-}
-
-let store: ReturnType<typeof fakeStorage>;
+let store: ReturnType<typeof fakeLocalStorage>;
 let win: EventTarget;
 
 function stubBrowser() {
-  store = fakeStorage();
+  store = fakeLocalStorage();
   win = new EventTarget();
   vi.stubGlobal("localStorage", store);
   vi.stubGlobal("window", win);
