@@ -9,10 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `gridId` on the view store: the id passed to `initViewStore` (#12).
+- Keyboard paths in `ViewSidebar`: a "Move to group" list on each view, and Move up / Move down on each group, making the same calls as drag-and-drop (#12).
 - `error` on the view store: a readable `Error | null` holding the initialization error, if init failed (#11).
 
 ### Changed
 
+- `ViewStoreBundle.gridId` is required, so a hand-built bundle (a test fake) must add it (#12).
+- `ViewSidebar`'s default `storageKey` is per grid (`view-sidebar-state:<gridId>`), so two grids' sidebars no longer overwrite each other's pins and collapsed groups. State saved under the old shared default is carried over once (#12).
+- `viewSelected` (ViewSelector and ViewSidebar) fires only once the view has loaded, with the loaded view; a view that no longer exists or fails to load shows a message instead (#12).
+- The components show the store's error messages inline, including a failed initialization (`Saved views are unavailable: …`); refused renames keep their input open; `ViewSelector` no longer uses `alert()` (#12).
 - The store enforces its limits, whatever calls it. They used to be checked only in `SaveViewModal`, so Duplicate, Rename or a direct `actions.save` could pass them. Breaking actions now reject with a clear message (#11):
   - 50 views and 20 groups per grid, checked atomically by the db layer;
   - names of 1–100 characters and descriptions of up to 500, checked by the store;
@@ -25,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `SaveViewModal`: Ctrl+Enter twice saved two views and fired `save` twice, and Escape mid-save closed the modal while the save still landed. Focus now moves into the dialog, stays there, and returns on close; two mounted modals no longer share element ids (#12).
+- `ViewSelector`: Enter on a focused button no longer loads the highlighted view; the highlight follows its view when the list re-sorts; buttons are named and reachable by keyboard; duplicate names fit 100 characters (#12).
+- `ViewSidebar`: the view count no longer goes stale; the group header is a real button, so Enter on Rename no longer also collapses the group; actions are reachable by keyboard; drops on fallback groups no longer reject unhandled (#12).
 - Timestamps (`lastUsed`, `createdAt`, `updatedAt`) are ISO strings, as typed, and correct in every time zone. They used to be `Date` objects shifted by the browser's UTC offset, for example 5 hours late in New York (#11).
 - `destroy()` during initialization no longer leaves live queries running (#11).
 - Concurrent `setDefaultView` calls can't leave two defaults, and concurrent `reorderGroups` calls can't mix their orders (#11).

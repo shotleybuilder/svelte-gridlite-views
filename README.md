@@ -91,7 +91,7 @@ This library includes structured skill files in `.claude/skills/` optimised for 
 | Component | Props | Events |
 |---|---|---|
 | `ViewSelector` | `viewStore: ViewStoreBundle` | `viewSelected`, `deleteView` |
-| `ViewSidebar` | `viewStore`, `groups` (fallback), `storageKey`, `isDocked`, `width`, `showSearch`, `showPinned`, `searchPlaceholder` | `viewSelected`, `deleteView`, `pin`, `groupToggle`, `groupCreated`, `groupDeleted`, `groupRenamed`, `viewMoved` |
+| `ViewSidebar` | `viewStore`, `groups` (fallback), `storageKey` (defaults per grid), `isDocked`, `width`, `showSearch`, `showPinned`, `searchPlaceholder` | `viewSelected`, `deleteView`, `pin`, `groupToggle`, `groupCreated`, `groupDeleted`, `groupRenamed`, `viewMoved` |
 | `SaveViewModal` | `viewStore`, `open`, `config`, `originalQuery?` | `save` |
 
 `ViewSelector` (dropdown) and `ViewSidebar` (persistent panel) are interchangeable — same `viewStore` prop, same `viewSelected` event. The sidebar also supports persisted group management with drag-and-drop.

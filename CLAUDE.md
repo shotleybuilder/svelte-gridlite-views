@@ -33,7 +33,7 @@ CI (`.github/workflows/ci.yml`) runs install `--frozen-lockfile`, check, test:ru
   - **unit** (Node): `src/lib/**/*.test.ts` against an in-memory PGLite (`src/tests/helpers.ts`: `memoryDb`, `config`, `eventually` for live-query updates). PGLite takes seconds to start, so the timeouts are 30 s. `initViewStore` needs `window`: create the db first, then `vi.stubGlobal("window", {})` (with a window present PGLite takes its browser path).
   - **component** (jsdom): `src/**/*.svelte.test.ts`, mounting the components over a fake `ViewStoreBundle` (`src/tests/fake-store.ts`).
 - `it.fails` pins a known bug (Findings in `.claude/sessions/2026-12-18-devkit-tooling-baseline.md`): it passes while the bug exists and turns red once it's fixed; then make it `it`.
-- ESLint rules downgraded to warnings in `eslint.config.js` are the 0.2.1 baseline's debt, for the S1 review; don't add to them.
+- Lint and svelte-check run at 0 warnings (the 0.2.1 baseline's debt was cleared in #12); keep it so.
 
 ## Git hooks
 
@@ -81,6 +81,7 @@ IndexedDB (idb://)
 ### Store Architecture
 
 `initViewStore(db, gridId)` returns a `ViewStoreBundle`:
+- **`gridId`** - The grid id passed to `initViewStore`
 - **`savedViews`** - Readable store of all views for this grid (live query backed)
 - **`recentViews`** - Readable store of recent views (last 7 days, top 5)
 - **`savedGroups`** - Readable store of all groups for this grid (live query backed, sorted by sort_order)

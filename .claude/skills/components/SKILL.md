@@ -20,7 +20,7 @@ Dropdown for browsing, selecting, renaming, duplicating, and deleting saved view
 
 | Event | Detail | Description |
 |---|---|---|
-| `viewSelected` | `{ view: SavedView }` | Fired when user selects a view |
+| `viewSelected` | `{ view: SavedView }` | Fired when a selected view has loaded, with the loaded view. Not fired when the view no longer exists or the load fails: the dropdown shows the message instead |
 | `deleteView` | `{ id: string }` | Fired after a view is deleted |
 
 ### Usage
@@ -38,9 +38,10 @@ Dropdown for browsing, selecting, renaming, duplicating, and deleting saved view
 - **Search**: Type-ahead filter over view names
 - **Recent views**: Top 5 views used in last 7 days
 - **All views**: Alphabetically sorted, with filter/usage count
-- **Keyboard navigation**: Arrow Up/Down, Enter to select, Escape to close
-- **Inline rename**: Click pencil icon, Enter to confirm, Escape to cancel
-- **Duplicate**: Creates "(Copy)" with unique name
+- **Keyboard navigation**: opening focuses the search box; Arrow Up/Down there move the highlight (it follows the view, not the position), Enter loads it. Tab reaches every row's buttons, which show on keyboard focus as on hover. Escape closes and returns focus to the trigger, which has `aria-expanded`
+- **Inline rename**: Click pencil icon, Enter to confirm, Escape to cancel. A name the store refuses keeps the input open with its message
+- **Duplicate**: Creates "(Copy)", "(Copy 2)"… with the name cut to fit 100 characters
+- **Errors**: a failed load, rename, delete or duplicate shows its message in the dropdown (no `alert()`). If the store failed to initialize, the dropdown shows `Saved views are unavailable: <message>`
 - **Delete**: Confirmation dialog before deletion
 - **Active view indicator**: Highlighted with indigo background
 - **Modified indicator**: Asterisk shown when active view has unsaved changes
@@ -103,11 +104,15 @@ Modal dialog for saving a new view with name, description, and config summary.
 - Description is optional, max 500 characters
 - Duplicate name check (per grid)
 - Storage limit check (50 views)
+- The store enforces the same rules; a save it refuses shows the store's message (e.g. `View limit reached (50 views per grid)`)
+- While a save is in flight, another save, Escape, Cancel and outside clicks are ignored, so the `save` event fires once
+- If the store failed to initialize, the modal shows `Saved views are unavailable: <message>` and Save is disabled
 
 ### Keyboard Shortcuts
 
-- `Escape` — Cancel and close
-- `Ctrl+Enter` — Save
+- `Escape` — Cancel and close (anywhere on the page while open)
+- `Ctrl+Enter` (or `Cmd+Enter`) — Save
+- Opening focuses the name field; Tab and Shift+Tab stay inside the dialog; closing returns focus to where it was
 
 ### Config Summary
 
@@ -159,7 +164,7 @@ Persistent always-visible panel for browsing and managing saved views. Alternati
 |---|---|---|---|
 | `viewStore` | `ViewStoreBundle` | required | Store bundle from `initViewStore()` |
 | `groups` | `ViewGroup[]` | `[]` | Optional grouping for views |
-| `storageKey` | `string` | `'view-sidebar-state'` | localStorage key for sidebar UI state |
+| `storageKey` | `string` | `'view-sidebar-state:<gridId>'` | localStorage key for pinned views and collapsed groups. The default is per grid (since 0.3.0); state a sidebar saved under the old shared default `'view-sidebar-state'` is carried over once |
 | `isDocked` | `boolean` | `true` | Show/hide the sidebar |
 | `width` | `number` | `260` | Sidebar width in pixels |
 | `showSearch` | `boolean` | `true` | Toggle search input |
@@ -170,7 +175,7 @@ Persistent always-visible panel for browsing and managing saved views. Alternati
 
 | Event | Detail | Description |
 |---|---|---|
-| `viewSelected` | `{ view: SavedView }` | Fired when user selects a view (matches ViewSelector) |
+| `viewSelected` | `{ view: SavedView }` | Fired when a selected view has loaded, with the loaded view (matches ViewSelector) |
 | `deleteView` | `{ id: string }` | Fired after a view is deleted (matches ViewSelector) |
 | `pin` | `{ view: SavedView, isPinned: boolean }` | Fired when view is pinned/unpinned |
 | `groupToggle` | `{ group: ViewGroup, isCollapsed: boolean }` | Fired when group is collapsed/expanded |
@@ -226,12 +231,14 @@ interface ViewGroup {
 - **Persisted groups**: Groups stored in PGLite, auto-synced via live queries
 - **Group CRUD**: Create, rename, and delete groups inline in the sidebar
 - **Drag-and-drop**: Drag views between groups (native HTML5 API, no deps)
-- **Inline rename**: Click pencil icon, Enter to confirm, Escape to cancel
+- **Inline rename**: Click pencil icon, Enter to confirm, Escape to cancel. A name the store refuses keeps the input open with its message
+- **Errors**: any failed action shows its message under the header until the next action. If the store failed to initialize, that line reads `Saved views are unavailable: <message>` and no views are listed
+- **Keyboard**: every action button is reachable by Tab (they show on focus as on hover) and named after its target, e.g. `Delete "Q3 audit"`
 - **Set default**: Star icon to mark a view as default
 - **Delete**: Trash icon with confirmation dialog
 - **Active view highlighting**: Selected view shown in blue
 - **Modified indicator**: Asterisk (*) when active view has unsaved changes
-- **Storage stats**: Shows X/50 views in header
+- **Storage stats**: Shows X/50 views in header, following every save and delete
 - **CSS custom properties**: Full theming support (--sidebar-bg, --sidebar-border, etc.)
 
 ### Group Management
@@ -239,8 +246,10 @@ interface ViewGroup {
 Groups are persisted in PGLite via `savedGroups` store and `groupActions` on the ViewStoreBundle. The sidebar provides inline UI for all group operations:
 
 - **Create group**: "+" button in sidebar header opens an inline input row
-- **Rename group**: Pencil icon on group header hover, inline editing
-- **Delete group**: Trash icon on group header hover, confirm dialog (views moved to ungrouped)
+- **Collapse**: the group name is a button with `aria-expanded`
+- **Rename group**: Pencil icon on group header hover or focus, inline editing
+- **Delete group**: Trash icon on group header hover or focus, confirm dialog (views moved to ungrouped)
+- **Reorder**: Move up / Move down buttons on the group header (disabled at the ends), or drag a group
 - **Backward compatibility**: Static `groups` prop still accepted as fallback when `savedGroups` is empty
 
 ### Drag-and-Drop
@@ -252,6 +261,8 @@ Views can be dragged between groups using native HTML5 drag-and-drop:
 - **Visual feedback**: Drop targets highlight with dashed border during drag
 - **Ungroup**: Drop a view onto the "Ungrouped" section to remove from group
 - **Events**: `viewMoved` event fires after each drag-and-drop operation
+- **Without a mouse**: each view row in a group or Ungrouped has a "Move to group" button listing the other groups (and Ungrouped); picking one moves the view and fires `viewMoved`, as a drop does
+- **Fallback groups** (the `groups` prop) aren't stored, so they take no drops and show no move or reorder controls
 
 ### CSS Custom Properties
 

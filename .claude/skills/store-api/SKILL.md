@@ -19,7 +19,7 @@ const viewStore = initViewStore(db, 'my-grid-id');
 | `db` | `PGliteWithLive` | PGLite instance with live extension |
 | `gridId` | `string` | Unique identifier for this grid |
 
-Returns a `ViewStoreBundle`. Throws if called on server (SSR).
+Returns a `ViewStoreBundle`, whose `gridId` is the id passed in (since 0.3.0; `ViewSidebar` uses it for its default `storageKey`). Throws if called on server (SSR).
 
 Runs migrations automatically on first call. Multiple grids get independent stores.
 
