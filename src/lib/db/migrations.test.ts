@@ -44,12 +44,9 @@ describe("runViewMigrations", () => {
     expect(await columns(db, "_gridlite_views")).toEqual(before);
   });
 
-  // Finding 2 (session 2026-12-18-devkit-tooling-baseline), fixed in R1: the
-  // last_used index is created before the ADD COLUMN that adds last_used, so
-  // on a table svelte-gridlite-kit created first this throws ("column
-  // last_used does not exist"); initViewStore swallows it, marks itself ready
-  // and never starts its live queries. `it.fails` turns red once fixed: make it `it`.
-  it.fails(
+  // #8 (S0 Finding 2): the last_used index used to be created before the
+  // ADD COLUMN that adds last_used, so this threw on a kit-created table.
+  it(
     "extends a views table that svelte-gridlite-kit created first (kit migrations 1–4)",
     async () => {
       const db = await memoryDb();

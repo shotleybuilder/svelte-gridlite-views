@@ -54,27 +54,6 @@ export async function runViewMigrations(db: PGliteWithLive): Promise<void> {
 		)
 	`);
 
-  // Indexes
-  await db.query(`
-		CREATE INDEX IF NOT EXISTS idx_gridlite_views_grid_id
-			ON _gridlite_views (grid_id)
-	`);
-
-  await db.query(`
-		CREATE INDEX IF NOT EXISTS idx_gridlite_views_last_used
-			ON _gridlite_views (last_used DESC)
-	`);
-
-  await db.query(`
-		CREATE INDEX IF NOT EXISTS idx_gridlite_views_grid_name
-			ON _gridlite_views (grid_id, name)
-	`);
-
-  await db.query(`
-		CREATE INDEX IF NOT EXISTS idx_gridlite_view_groups_grid_id
-			ON _gridlite_view_groups (grid_id)
-	`);
-
   // Extend tables if created by svelte-gridlite-kit (which may not have all columns)
   // Each ADD COLUMN is wrapped in a DO block to handle "column already exists" gracefully
   const extensionColumns = [
@@ -97,6 +76,28 @@ export async function runViewMigrations(db: PGliteWithLive): Promise<void> {
 			END $$
 		`);
   }
+
+  // Indexes, after the columns they use exist: on a table svelte-gridlite-kit
+  // created first, last_used is only added by the loop above (#8).
+  await db.query(`
+		CREATE INDEX IF NOT EXISTS idx_gridlite_views_grid_id
+			ON _gridlite_views (grid_id)
+	`);
+
+  await db.query(`
+		CREATE INDEX IF NOT EXISTS idx_gridlite_views_last_used
+			ON _gridlite_views (last_used DESC)
+	`);
+
+  await db.query(`
+		CREATE INDEX IF NOT EXISTS idx_gridlite_views_grid_name
+			ON _gridlite_views (grid_id, name)
+	`);
+
+  await db.query(`
+		CREATE INDEX IF NOT EXISTS idx_gridlite_view_groups_grid_id
+			ON _gridlite_view_groups (grid_id)
+	`);
 
   // Add foreign key from views.group_id -> view_groups.id (SET NULL on delete)
   await db.query(`
