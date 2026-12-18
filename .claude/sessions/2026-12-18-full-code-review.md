@@ -21,7 +21,7 @@ sgv 0.2.1 has never been reviewed as a whole, and it is about to take the #6 sto
 - ✅ Review: chunk A, data layer: `db/*`, `stores/view-store.ts`, `types.ts`, `index.ts` and their tests (`sertantai:code-reviewer`)
 - ✅ Review: chunk B, components: `components/*.svelte` and their component tests (`sertantai:code-reviewer`)
 - ✅ Review: chunk C, the API contract: skills docs, README and CLAUDE.md against `index.ts`/`types.ts`, and the demo as a consumer (`sertantai:code-reviewer`)
-- ⬜ Triage: reviewer findings plus S0 Findings 3 and 5 into the Findings table (Take/Contest, destination); stop for Jason on Contests and API or table changes
+- ✅ Triage: reviewer findings plus S0 Findings 3 and 5 into the Findings table (Take/Contest, destination); stop for Jason on Contests and API or table changes
 - ⬜ Triage: Takes as GitHub issues grouped into pending session docs; add Takes to the kit-compat patch where they belong (issues: Jason's go)
 - ⬜ Track: reshape `.claude/versions/v0.3.md` into releases (0.2.2 R1, 0.3.0 with #6 and #5, 1.0 criteria), with GitHub milestones (Jason's go)
 - ⬜ Close: `/sertantai:session-close`
@@ -57,7 +57,7 @@ The exported `loadView`, `deleteView`, `saveView`, the group functions and `View
 - **B:** drop them in 0.2.2.
 - **C:** keep them, grid-scoped, past 0.3.
 
-Answer: pending
+Answer (Jason, 2026-12-18): A: 0.2.2 adds a required `gridId` to the exported db functions; 0.3.0 drops the raw db exports.
 
 ## Decision 2: a failed init (Finding 2, the error half)
 
@@ -67,7 +67,7 @@ Today a failed migration sets `ready` true over empty stores.
 - **B:** both in 0.2.2.
 - **C:** only reject `waitForReady`, with no store.
 
-Answer: pending
+Answer (Jason, 2026-12-18): A: 0.2.2 rejects `waitForReady` and leaves `ready` false; 0.3.0 adds a readable `error` store.
 
 ## Decision 3: timestamp types (Finding 7)
 
@@ -76,7 +76,15 @@ Answer: pending
 - **A (recommended):** convert to ISO strings in `rowToView`/`rowToGroup`, keeping the documented type; it also suits #6, where localStorage and HTTP storages give strings.
 - **B:** retype them as `Date`.
 
-Answer: pending
+Answer (Jason, 2026-12-18): A: convert to ISO strings in the mappers; the type stays.
+
+## Grouping (Jason, 2026-12-18)
+
+- **R1, 0.2.2** (`2026-12-18-kit-compat-patch`): Findings 1, 2, 16, 18, 19, 20, with Decisions 1 and 2's 0.2.2 halves.
+- **Store contract** (new, `2026-12-18-store-contract`, before #6): Findings 4, 5, 6, 7, 8 (store tests), 17, 21, with Decision 3 and Decision 2's `error` store.
+- **Components** (new, `2026-12-18-components-correctness`): Findings 9, 11, 12, 13, 14, 15, 22.
+- **#5** (theme tokens): Finding 10.
+- **#6**: drops the raw db exports (Decision 1, 0.3.0).
 
 ## Findings
 
