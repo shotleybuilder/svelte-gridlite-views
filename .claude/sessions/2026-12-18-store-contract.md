@@ -1,8 +1,28 @@
 ---
 session: Store contract
 type: bugfix
-status: active
+status: closed
 opened: 2026-12-18
+closed: 2026-12-18
+outcome: success
+summary: >-
+  The store keeps its documented contract: limits, name rules and uniqueness
+  enforced by the store and atomically by the db layer; actions wait for init;
+  destroy() during init leaks nothing; an error store; single-statement
+  setDefaultView and reorderGroups; timestamps as correct UTC ISO strings in
+  any time zone. Tests T1-T20 pin it for #6. Ships in 0.3.0; #11 stays open.
+decisions:
+  - what: "Atomic writes come from single conditional statements, not transactions"
+    why: "PGLite runs one statement at a time; only awaited multi-statement calls interleave"
+    result: "saveView, updateView, createGroup, setDefaultView and reorderGroups are one statement each"
+  - what: "Timestamps are read as UTC text in SQL (to_char), not converted in JS"
+    why: "PGLite parses TIMESTAMP as local time, so a JS conversion keeps the offset"
+    result: "Correct ISO strings in any time zone; the SavedView type is unchanged"
+lessons:
+  - Run pnpm check after adding a test file, not only vitest; the hook's check caught `process` without Node types.
+  - A race test on a fresh PGLite can pass before the fix, because the first CREATE TABLE makes every column; start from a kit-created table.
+enables:
+  - "#6 view store over a storage interface (the tests it must keep green)"
 version: "0.3"
 plan: .claude/plans/2026-12-18-store-contract.md   # approved 2026-12-18 (r2, after plan review)
 issue: "#11"
@@ -11,7 +31,7 @@ depends_on:
   - 2026-12-18-kit-compat-patch
 ---
 
-# Session: Store contract (ACTIVE)
+# Session: Store contract (CLOSED)
 
 ## Problem
 
@@ -33,7 +53,7 @@ The S1 review found that the view store doesn't keep the contract its docs promi
 - ✅ Fix: timestamps and row types (Design 4) in `views.ts`, `groups.ts`, `view-store.ts` and `types.ts`; T15–T16 green
 - ✅ Fix: logs (Design 5) in `view-store.ts` and `migrations.ts`; docs (Design 6) in the three skills, CLAUDE.md, README, `docs/architecture-plan.md` and CHANGELOG
 - ✅ Verify: the profile's five checks and the pass-rule greps (env: `test`)
-- ⬜ Close: push on Jason's go; #11 stays open until 0.3.0 ships with #6
+- ✅ Close: push on Jason's go; #11 stays open until 0.3.0 ships with #6 (closed 2026-12-18; push awaits Jason's go)
 
 ## Pass rule (fixed)
 
@@ -103,14 +123,43 @@ The tests are kept as blocks outside the repo and added with each fix: T1–T11,
 
 ## Parking list
 
+Empty at close.
+
 ## Findings
 
 | # | Sev | Where | Finding | Triage | Fix |
 |---|---|---|---|---|---|
-| 1 | Major | `views.ts`/`groups.ts` mappers; PGLite `TIMESTAMP` parser | Timestamps are off by the browser's UTC offset (5 h in New York; 1 h in London summer time). PGLite's session zone is UTC, but it parses the `TIMESTAMP` text with `new Date(text)`, which reads it as local time. Found while planning (in-memory test under three TZs) | Take | Todo 5 (Design 4) |
+| 1 | Major | `views.ts`/`groups.ts` mappers; PGLite `TIMESTAMP` parser | Timestamps are off by the browser's UTC offset (5 h in New York; 1 h in London summer time). PGLite's session zone is UTC, but it parses the `TIMESTAMP` text with `new Date(text)`, which reads it as local time. Found while planning (in-memory test under three TZs) | Take | Fixed in `f342a46` (todo 5); T15, T16 |
 
 ## Agent use
 
 | Date | Agent | Model | Task | Tokens | Outcome |
 |---|---|---|---|---|---|
 | 2026-12-18 | `sertantai:plan-reviewer` | Fable | Plan r1 against the new sgv `plan.md` standard | 63k | 3 Blocker, 4 Major, 1 Nit; all taken into plan r2 |
+
+## Outcome
+
+**Success.** Commits `f3075e1` (limits), `ddbfc37` (init, destroy, `error`), `1a39dca` (atomic writes), `f342a46` (timestamps) and `134ace6` (logs and docs), on top of the opening commit `0498161`. Nothing is pushed yet.
+
+**The pass rule:**
+
+1. **PASS.** T1–T20 pass, and each was seen red for its stated reason (see Reproduce). The exceptions are T10 and T11: they guard stored rows, so they are green by design.
+2. **PASS.** `pnpm check` (0 errors), `pnpm test:run` (56 passed), `pnpm lint` (14 warnings, at the ceiling), `pnpm package` and `pnpm build`.
+3. **PASS.** All three greps came back clean.
+4. **PASS.** The CHANGELOG has the `[Unreleased]` entries, and the index check is clean.
+
+**The stop:** not reached. There was no table change and no transaction, and PGLite handled every statement used.
+
+**Findings:** 1, fixed (the timestamp offset). None contested or parked.
+
+**Docs:**
+- changed: the store-api, view-crud and recipes skills, CLAUDE.md, README, `docs/architecture-plan.md` and CHANGELOG;
+- no other repo depends on them before 0.3.0;
+- svelte-gridlite-kit's adapter shares the tables, but nothing in it needs to change.
+
+**Changelog:** `[Unreleased]` has Added (`error`), Changed (the rules and messages, trimming, not-found errors, waiting for init, no info logs, row types) and Fixed (timestamps, early destroy, concurrent writes). The roadmap row #11 is ✅.
+
+**Next:**
+- Jason's go to push `main`, and for a progress comment on #11;
+- then #12 (components correctness), which shows these errors in the UI;
+- then #6.
