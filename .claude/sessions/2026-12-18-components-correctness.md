@@ -1,32 +1,82 @@
 ---
 session: Components correctness
 type: bugfix
-status: pending
+status: active
 opened: 2026-12-18
 version: "0.3"
+plan: .claude/plans/2026-12-18-components-correctness.md   # approved 2026-12-18 (r2, after plan review)
 issue: "#12"
 depends_on:
   - 2026-12-18-full-code-review
 ---
 
-# Session: Components correctness (PENDING)
+# Session: Components correctness (ACTIVE)
 
 ## Problem
 
 The S1 review found behaviour and accessibility bugs in `ViewSelector`, `ViewSidebar` and `SaveViewModal`, and component tests that cover almost none of it. Findings 9, 11–15 and 22 in `2026-12-18-full-code-review`. Styling (Finding 10, Tailwind-only) is #5's, not this session's.
 
-## Todo (draft, set in plan mode)
+## Todo
 
-- ⬜ Fix: SaveViewModal double save and Escape mid-save (Finding 9)
-- ⬜ Fix: a11y: focus trap and return, keyboard-reachable actions, a keyboard path to move views and reorder groups, a real group header button, key handling scoped to the dropdown, `aria-expanded` and names (Finding 11)
-- ⬜ Fix: ViewSidebar's stale count, swallowed group errors, prop-fallback drops and a per-grid `storageKey` default (Finding 12)
-- ⬜ Fix: `viewSelected` only for a view that loaded; errors caught (Finding 13)
-- ⬜ Fix: keyed `{#each}` and a selected id, with no state written during render (Finding 14)
-- ⬜ Fix: the lint and a11y debt left from S0 Finding 3 (Finding 22); shrink `eslint.config.js`'s warning list
-- ⬜ Test: component tests for each behaviour above; the fake store matches the types (Finding 15)
-- ⬜ Close
+Each fix todo reproduces first: it writes its cases, runs them, records the red reasons here, then fixes.
+
+- ⬜ **Fix:** SaveViewModal: double save, store errors, dialog focus, ids, textarea, failed store (Designs 1, 7); C1–C5 and C20 (modal) green
+- ⬜ **Fix:** ViewSelector: `viewSelected` guard, keyboard model, selection by id, keyed lists, names, errors, duplicate names, failed store (Designs 2, 7); C6–C10 and C20 (selector) green
+- ⬜ **Fix:** ViewSidebar state: `gridId` on the bundle and the fake, count, per-grid reactive `storageKey`, errors and refusals, fallback groups, `viewSelected` guard, failed store (Designs 3, 7); C11–C14, C17–C19 and C20 (sidebar) green
+- ⬜ **Fix:** ViewSidebar keyboard: group toggle button, focus-within actions, Move to group, Move up/down, names, `focusOnMount` (Design 4); C15–C16 green
+- ⬜ **Fix:** debt: demo lint, unused imports, S0 overrides removed (Design 5)
+- ⬜ **Fix:** docs: the components and Store API skills, README, CLAUDE.md, CHANGELOG (Design 6)
+- ⬜ **Verify:** the profile's five checks, the pass-rule greps and the demo pass
+- ⬜ **Close:** push on Jason's go; #12 stays open until 0.3.0 ships
+
+## Pass rule (fixed)
+
+1. C1–C20 pass, each seen red before its fix or recorded as green by design, with the reason.
+2. `pnpm check` with **0 warnings** (from 10); `pnpm test:run`; `pnpm lint` with **0 warnings** and no S0 overrides in `eslint.config.js`; `pnpm package`; `pnpm build`.
+3. `grep -n "autofocus\|alert(\|selectedIndex\|role=\"button\"" src/lib/components/*.svelte` finds nothing; `grep -rn "console.log" src/lib/components` finds nothing.
+4. The CHANGELOG has the `[Unreleased]` entries; the session doc and the index check are clean.
+
+**The stop (go back to Jason):**
+- a fix needs a db, SQL or store behaviour change beyond adding `gridId`;
+- the focus trap or menus seem to need a dependency;
+- jsdom can't drive a case (focus or drag), and the test would have to be dropped;
+- before a push.
+
+## Scope
+
+- **In:**
+  - the three components and a new internal `src/lib/components/focus.ts`;
+  - `ViewStoreBundle.gridId` (additive, returned by `view-store.ts`);
+  - the unused imports in `view-store.ts` and `types.ts`;
+  - the demo routes' lint;
+  - `components.svelte.test.ts`, `fake-store.ts` and `eslint.config.js`;
+  - docs: the components and Store API skills, README, CLAUDE.md, CHANGELOG.
+- **Out:** styling and Tailwind (#5), the storage interface (#6), any db or SQL change, new dependencies, publishing.
+- **Consumers:**
+  - the consuming app passes an explicit `storageKey` to both its sidebars, and reads only `e.detail.view`, so it is unaffected;
+  - a hand-built bundle needs `gridId`.
+
+## Decisions (Jason, 2026-12-18)
+
+- **Per-grid `storageKey`:** `gridId` on the bundle, and the old default key is read once.
+- **Keyboard move:** a "Move to group" menu and Move up/down buttons.
+- **Plan review:** done before approval.
+- **A failed store:** each component shows `Saved views are unavailable: <message>` (Design 7); approved with the plan.
 
 ## Dependencies
 
 - ✅ S1 review (`2026-12-18-full-code-review`)
-- ⬜ Store contract (`2026-12-18-store-contract`) for the errors the components surface (limits)
+- ✅ Store contract (`2026-12-18-store-contract`) for the errors the components surface (limits)
+
+## Reproduce: why each test was red, before its fix
+
+## Findings
+
+| # | Sev | Where | Finding | Triage | Fix |
+|---|---|---|---|---|---|
+
+## Agent use
+
+| Date | Agent | Model | Task | Tokens | Outcome |
+|---|---|---|---|---|---|
+| 2026-12-18 | `sertantai:plan-reviewer` | Fable | Plan r1 | 81k | 1 Blocker, 7 Major, 1 Nit; all taken into plan r2 (one in part) |
