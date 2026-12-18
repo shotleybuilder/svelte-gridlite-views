@@ -165,6 +165,8 @@ export interface ViewStoreBundle {
   activeViewModified: Writable<boolean>;
   activeView: Readable<SavedView | null>;
   ready: Readable<boolean>;
+  /** The initialization error, if init failed; null otherwise. */
+  error: Readable<Error | null>;
   actions: ViewActions;
   groupActions: GroupActions;
   destroy: () => Promise<void>;

@@ -34,6 +34,7 @@ export function fakeStore(views: SavedView[] = [], groups: ViewGroup[] = []) {
       ([$v, $id]) => $v.find((x) => x.id === $id) ?? null,
     ),
     ready: writable(true),
+    error: writable<Error | null>(null),
     actions: {
       save: vi.fn(async (input) => view({ name: input.name })),
       load: vi.fn(async () => undefined),

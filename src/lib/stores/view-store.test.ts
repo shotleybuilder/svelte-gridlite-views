@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { get } from "svelte/store";
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import { initViewStore } from "./view-store.js";
+import { saveView } from "../db/views.js";
 import { memoryDb, config, eventually } from "../../tests/helpers.js";
 
 let db: PGliteWithLive;
@@ -103,6 +104,7 @@ describe("initViewStore", () => {
     const store = initViewStore(db, "g");
     await expect(store.actions.waitForReady()).rejects.toThrow(/grid_id/);
     expect(get(store.ready)).toBe(false);
+    expect(get(store.error)?.message).toMatch(/grid_id/);
     expect(error).toHaveBeenCalled();
     await store.destroy();
   });
@@ -175,6 +177,60 @@ describe("store validation", () => {
     ).rejects.toThrow('A group named "Team" already exists');
     await store.groupActions.renameGroup(other.id, "  Renamed ");
     expect(await store.groupActions.groupNameExists("Renamed")).toBe(true);
+    await store.destroy();
+  });
+});
+
+// #11 (S1 Findings 5, 6; Decision 2): init, destroy and the error store.
+describe("store lifecycle", () => {
+  it("T20a destroy straight after init starts no live query", async () => {
+    const store = initViewStore(db, "g");
+    await store.destroy();
+    await saveView(db, "g", { name: "late", config: config() });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(get(store.savedViews)).toEqual([]);
+    expect(get(store.ready)).toBe(false);
+  });
+
+  it("T20b an action called before ready waits and succeeds", async () => {
+    // On a kit-created table the save's INSERT would reach PGLite before the
+    // migrations' ADD COLUMNs; on a fresh database the first CREATE TABLE
+    // already makes the whole table, so it can't show the race.
+    await db.exec(`
+      CREATE TABLE _gridlite_views (
+        id TEXT NOT NULL, grid_id TEXT NOT NULL, name TEXT NOT NULL,
+        description TEXT, filters JSONB DEFAULT '[]', filter_logic TEXT DEFAULT 'and',
+        sorting JSONB DEFAULT '[]', grouping JSONB DEFAULT '[]',
+        column_visibility JSONB DEFAULT '{}', column_order JSONB DEFAULT '[]',
+        is_default BOOLEAN DEFAULT false,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        aggregate_filters JSONB DEFAULT '[]', PRIMARY KEY (grid_id, id)
+      )
+    `);
+    const store = initViewStore(db, "g");
+    const v = await store.actions.save({ name: "Early", config: config() });
+    expect(v.name).toBe("Early");
+    await store.destroy();
+  });
+
+  it("T20c after a failed init, actions reject and error holds the error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await db.exec(
+      `CREATE TABLE _gridlite_views (id TEXT PRIMARY KEY, name TEXT)`,
+    );
+    const store = initViewStore(db, "g");
+    await expect(
+      store.actions.save({ name: "x", config: config() }),
+    ).rejects.toThrow(/grid_id/);
+    expect(get(store.error)?.message).toMatch(/grid_id/);
+    await store.destroy();
+  });
+
+  it("T20d error is null after a successful init", async () => {
+    const store = initViewStore(db, "g");
+    await store.actions.waitForReady();
+    expect(get(store.error)).toBeNull();
     await store.destroy();
   });
 });
