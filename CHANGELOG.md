@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+Saved views no longer need PGLite: the view store runs over a storage interface, with PGLite, localStorage or your own storage behind it. The components theme with svelte-gridlite-kit's `--gl-*` tokens (dark mode) and no longer need Tailwind. Breaking for code that imported the low-level db functions, or that relied on the store not enforcing its limits; see Changed and Removed. `initViewStore(db, gridId)` still works, deprecated.
+
 ### Added
 
 - Theming: all three components read svelte-gridlite-kit's `--gl-*` custom properties, with the 0.2 colours as fallbacks. One map themes the grid and the views alike, for example for dark mode, and the kit's `.gridlite-dark` works too. Light apps see no change (#5).
@@ -146,7 +150,8 @@ For apps that share a PGLite database with svelte-gridlite-kit's pglite adapter,
 - Stores are prop-based (not global) — each grid gets its own `ViewStoreBundle`
 - Consumer provides the PGLite instance; the library does not create its own database
 
-[Unreleased]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/shotleybuilder/svelte-gridlite-views/releases/tag/v0.2.2
 [0.2.0]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.0.1...v0.1.0
