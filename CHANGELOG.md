@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+For apps that share a PGLite database with svelte-gridlite-kit's pglite adapter, this release makes saved views safe beside it.
+
+### Fixed
+
+- Views and groups are now read, changed and deleted only within their own grid. With svelte-gridlite-kit's adapter a view id is unique only per grid, so deleting a view could also delete another grid's view with the same id, and setting a default could leave another grid with two (#7).
+- `runViewMigrations` no longer fails on a `_gridlite_views` table that svelte-gridlite-kit created first. It used to build the `last_used` index before adding the column (#8).
+- Docs: the `viewSelected` example reads `e.detail.view.config`. The Update example calls `update(id, { config })`; a bare config used to save nothing and still clear the modified flag. Every snippet uses `await PGlite.create(...)`, with no `as any` (#9).
+
+### Changed
+
+- **Breaking, for callers of the low-level db functions only:** they take the grid after `db`: `loadView(db, gridId, id)`, `deleteView(db, gridId, id)`, `renameGroup(db, gridId, id, name)`, `deleteGroup(db, gridId, id)`, `reorderGroups(db, gridId, ids)` and `moveViewToGroup(db, gridId, viewId, groupId)`. `moveViewToGroup` throws if the view or the group is not in that grid. The store and the components are unchanged. An old call now matches nothing, so it changes nothing rather than the wrong row. These functions will be removed in 0.3.0 (#7).
+- A failed initialization now makes `actions.waitForReady()` reject with the error, and `ready` stays false. Before, the store reported ready with empty lists and no live updates (#8).
+- Peer dependencies: `svelte` `^5.0.0` (was `^4.0.0 || ^5.0.0`; the components need Svelte 5), and `@electric-sql/pglite` `>=0.5.0 <0.7.0` (was `>=0.2.0`; the range svelte-gridlite-kit's adapter supports) (#10).
+
 ## [0.2.1] - 2026-03-14
 
 ### Fixed

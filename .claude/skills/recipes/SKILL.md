@@ -80,8 +80,8 @@ onDestroy(() => {
 
 ```typescript
 onMount(async () => {
-  const db = new PGlite({ extensions: { live } });
-  viewStore = initViewStore(db as any, 'my-grid');
+  const db = await PGlite.create({ extensions: { live } });
+  viewStore = initViewStore(db, 'my-grid');
   await viewStore.actions.waitForReady();
 
   // Auto-load default view if one exists
@@ -99,10 +99,10 @@ Views survive page refreshes when using a persistent PGLite instance:
 
 ```typescript
 // Ephemeral (in-memory, views lost on refresh)
-const db = new PGlite({ extensions: { live } });
+const db = await PGlite.create({ extensions: { live } });
 
 // Persistent (IndexedDB, views survive refresh)
-const db = new PGlite('idb://my-app', { extensions: { live } });
+const db = await PGlite.create('idb://my-app', { extensions: { live } });
 ```
 
 ## Migration from svelte-table-views-tanstack
@@ -220,7 +220,7 @@ import { saveView, loadViews, deleteView } from '@shotleybuilder/svelte-gridlite
 
 // Direct SQL operations (bypasses store reactivity)
 const views = await loadViews(db, 'my-grid');
-await deleteView(db, viewId);
+await deleteView(db, 'my-grid', viewId);
 ```
 
 Note: Direct SQL calls won't trigger the live query callbacks. Use `viewStore.actions` for reactive updates.

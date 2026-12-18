@@ -19,12 +19,12 @@ sgv shares `_gridlite_views` with svelte-gridlite-kit's pglite adapter, and two 
 
 ## Todo
 
-- ⬜ Reproduce: unit tests for the cross-grid reads and writes, cross-grid `moveViewToGroup`, a failed init and `aggregate_filters` kept (red now, beside the two `it.fails`)
-- ⬜ Fix: migration order; flip the `it.fails` in `migrations.test.ts` (#8)
-- ⬜ Fix: a failed init leaves `ready` false and rejects `waitForReady` (#8, Decision 2)
-- ⬜ Fix: every view and group query scoped by `grid_id`; `(db, gridId, …)` on the db functions; `moveViewToGroup` checks the group's grid; flip the `it.fails` in `views.test.ts` (#7, Decision 1)
-- ⬜ Fix: peer ranges `svelte ^5.0.0`, `pglite >=0.5.0 <0.7.0` (#10)
-- ⬜ Fix: docs and demo: CLAUDE.md examples, `PGlite.create` with no `as any`, README version, pnpm, Guides and props, the new signatures (#9); CHANGELOG `[Unreleased]`
+- ✅ Reproduce: unit tests for the cross-grid reads and writes, cross-grid `moveViewToGroup`, a failed init and `aggregate_filters` kept (red now, beside the two `it.fails`)
+- ✅ Fix: migration order; flip the `it.fails` in `migrations.test.ts` (#8)
+- ✅ Fix: a failed init leaves `ready` false and rejects `waitForReady` (#8, Decision 2)
+- ✅ Fix: every view and group query scoped by `grid_id`; `(db, gridId, …)` on the db functions; `moveViewToGroup` checks the group's grid; flip the `it.fails` in `views.test.ts` (#7, Decision 1)
+- ✅ Fix: peer ranges `svelte ^5.0.0`, `pglite >=0.5.0 <0.7.0` (#10)
+- ✅ Fix: docs and demo: CLAUDE.md examples, `PGlite.create` with no `as any`, README version, pnpm, Guides and props, the new signatures (#9); CHANGELOG `[Unreleased]`
 - ⬜ Verify: the profile's five checks and the pass-rule greps (env: `test`)
 - ⬜ Close: push; with CI green, date the CHANGELOG, bump to 0.2.2, tag and publish; close #2 and #7–#10 (each on Jason's go)
 

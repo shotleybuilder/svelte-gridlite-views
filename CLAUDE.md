@@ -118,10 +118,8 @@ ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable �
 
 ## Peer Dependencies
 
-- `svelte: ^4.0.0 || ^5.0.0`
-- `@electric-sql/pglite: >=0.2.0`
-
-These ranges are too wide (the components need Svelte 5; tests run on PGLite 0.5, as svelte-gridlite-kit's adapter does). Tightening them is R1 (`.claude/versions/v0.3.md`, "Not this version").
+- `svelte: ^5.0.0`
+- `@electric-sql/pglite: >=0.5.0 <0.7.0` (the same range as svelte-gridlite-kit's pglite adapter; tests run on 0.5)
 
 ## SSR Safety
 
@@ -132,7 +130,7 @@ PGLite is browser-only (WASM). `initViewStore()` throws if called on the server.
 | Skill | Path | What it covers |
 |-------|------|----------------|
 | Quick Start | `.claude/skills/quick-start/SKILL.md` | Install, SvelteKit config, PGLite init, minimal integration, common mistakes |
-| Store API | `.claude/skills/store-api/SKILL.md` | `initViewStore()` signature, all 7 stores with types, all 11 view actions + 7 group actions with signatures |
+| Store API | `.claude/skills/store-api/SKILL.md` | `initViewStore()` signature, all 7 stores with types, all 12 view actions + 7 group actions with signatures |
 | Components | `.claude/skills/components/SKILL.md` | ViewSelector, ViewSidebar (groups, drag-and-drop) & SaveViewModal props/events, Update vs Save New pattern, ViewConfig type |
 | View CRUD | `.claude/skills/view-crud/SKILL.md` | Full lifecycle (save → load → modify → update → delete), default views, storage stats |
 | Recipes | `.claude/skills/recipes/SKILL.md` | sgk integration, multiple grids, default view auto-load, migration from svelte-table-views-tanstack |
@@ -164,13 +162,13 @@ await viewStore.actions.save({ name: 'My View', config, description: 'Optional d
 
 ### 3. Load a View and Apply Config
 ```svelte
-<ViewSelector {viewStore} on:viewSelected={(e) => applyConfig(e.detail.config)} />
+<ViewSelector {viewStore} on:viewSelected={(e) => applyConfig(e.detail.view.config)} />
 ```
 
 ### 4. Update vs Save New (Split Button)
 ```ts
 if ($activeViewId && $activeViewModified) {
-  await viewStore.actions.update($activeViewId, newConfig);
+  await viewStore.actions.update($activeViewId, { config: newConfig });
 } else {
   showSaveModal = true;
 }

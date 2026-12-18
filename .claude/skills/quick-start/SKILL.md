@@ -9,7 +9,7 @@ user-invocable: true
 ## Install
 
 ```bash
-npm install @shotleybuilder/svelte-gridlite-views @electric-sql/pglite
+pnpm add @shotleybuilder/svelte-gridlite-views @electric-sql/pglite
 ```
 
 ## SvelteKit Config
@@ -52,10 +52,10 @@ export default defineConfig({
 
   onMount(async () => {
     // 1. Create or reuse a PGLite instance with live extension
-    const db = new PGlite({ extensions: { live } });
+    const db = await PGlite.create({ extensions: { live } });
 
     // 2. Initialize the view store for this grid
-    viewStore = initViewStore(db as any, 'my-grid-id');
+    viewStore = initViewStore(db, 'my-grid-id');
     await viewStore.actions.waitForReady();
     ready = true;
   });

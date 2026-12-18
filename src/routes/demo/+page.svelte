@@ -169,10 +169,10 @@
 		const { PGlite } = await import('@electric-sql/pglite');
 		const { live } = await import('@electric-sql/pglite/live');
 
-		const db = new PGlite({ extensions: { live } });
+		const db = await PGlite.create({ extensions: { live } });
 
 		// Initialize view store scoped to 'demo-grid'
-		viewStore = initViewStore(db as any, 'demo-grid');
+		viewStore = initViewStore(db, 'demo-grid');
 		await viewStore.actions.waitForReady();
 		dbReady = true;
 

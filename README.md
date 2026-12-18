@@ -4,13 +4,15 @@ Save and restore table view configurations (filters, sorting, columns) with PGLi
 
 ## Status
 
-**v0.2.0 — Beta.** Published to npm as `@shotleybuilder/svelte-gridlite-views`.
+**v0.2 — Beta.** Published to npm as `@shotleybuilder/svelte-gridlite-views`.
 
 ## Installation
 
 ```bash
-npm install @shotleybuilder/svelte-gridlite-views @electric-sql/pglite
+pnpm add @shotleybuilder/svelte-gridlite-views @electric-sql/pglite
 ```
+
+Peer dependencies: Svelte 5 and PGLite `>=0.5.0 <0.7.0`.
 
 ## Quick Start
 
@@ -28,7 +30,7 @@ npm install @shotleybuilder/svelte-gridlite-views @electric-sql/pglite
   let capturedConfig: ViewConfig | null = null;
 
   onMount(async () => {
-    const db = new PGlite({ extensions: { live } });
+    const db = await PGlite.create({ extensions: { live } });
     viewStore = initViewStore(db, 'my-grid-id');
     await viewStore.actions.waitForReady();
     ready = true;
@@ -68,7 +70,7 @@ Structured reference docs for every feature, designed to be both human-readable 
 
 - **[Quick Start](.claude/skills/quick-start/SKILL.md)** — Install, PGLite init, initViewStore, ViewSelector + SaveViewModal
 - **[Store API](.claude/skills/store-api/SKILL.md)** — Complete ViewStoreBundle reference: stores, actions, types
-- **[Components](.claude/skills/components/SKILL.md)** — ViewSelector and SaveViewModal props, events, patterns
+- **[Components](.claude/skills/components/SKILL.md)** — ViewSelector, ViewSidebar and SaveViewModal props, events, patterns
 - **[View CRUD](.claude/skills/view-crud/SKILL.md)** — Save, load, update, delete, rename, default views
 - **[Recipes](.claude/skills/recipes/SKILL.md)** — Integration with svelte-gridlite-kit, multiple grids, migration
 
@@ -89,7 +91,7 @@ This library includes structured skill files in `.claude/skills/` optimised for 
 | Component | Props | Events |
 |---|---|---|
 | `ViewSelector` | `viewStore: ViewStoreBundle` | `viewSelected`, `deleteView` |
-| `ViewSidebar` | `viewStore`, `groups` (fallback), `isDocked`, `width`, `showSearch`, `showPinned` | `viewSelected`, `deleteView`, `pin`, `groupToggle`, `groupCreated`, `groupDeleted`, `groupRenamed`, `viewMoved` |
+| `ViewSidebar` | `viewStore`, `groups` (fallback), `storageKey`, `isDocked`, `width`, `showSearch`, `showPinned`, `searchPlaceholder` | `viewSelected`, `deleteView`, `pin`, `groupToggle`, `groupCreated`, `groupDeleted`, `groupRenamed`, `viewMoved` |
 | `SaveViewModal` | `viewStore`, `open`, `config`, `originalQuery?` | `save` |
 
 `ViewSelector` (dropdown) and `ViewSidebar` (persistent panel) are interchangeable — same `viewStore` prop, same `viewSelected` event. The sidebar also supports persisted group management with drag-and-drop.
@@ -104,24 +106,24 @@ Returns grid-scoped reactive stores + CRUD actions. See [Store API guide](.claud
 
 ### Database Functions
 
-Low-level SQL functions for advanced use cases:
+Low-level SQL functions for advanced use cases. Each takes the grid after `db` and acts only on that grid's rows (since 0.2.2). They skip the store's validation, and they will be removed in 0.3.0: prefer `viewStore.actions` and `viewStore.groupActions`.
 
 ```typescript
 // Views
-runViewMigrations(db)          // Idempotent schema setup
-saveView(db, gridId, input)    // INSERT
-loadView(db, id)               // SELECT by ID
-loadViews(db, gridId)          // SELECT all for grid
-deleteView(db, id)             // DELETE with cascade
-setDefaultView(db, gridId, id) // Set is_default flag
-loadDefaultView(db, gridId)    // Load default view
+runViewMigrations(db)                  // Idempotent schema setup
+saveView(db, gridId, input)            // INSERT
+loadView(db, gridId, id)               // SELECT one view
+loadViews(db, gridId)                  // SELECT all for grid
+deleteView(db, gridId, id)             // DELETE one view
+setDefaultView(db, gridId, id)         // Set is_default flag
+loadDefaultView(db, gridId)            // Load default view
 
 // Groups
-createGroup(db, gridId, input) // Create a group
-renameGroup(db, id, name)      // Rename a group
-deleteGroup(db, id)            // Delete (ungroups views via ON DELETE SET NULL)
-reorderGroups(db, orderedIds)  // Set sort_order by array position
-moveViewToGroup(db, viewId, groupId) // Assign view to group (or null for ungrouped)
+createGroup(db, gridId, input)         // Create a group
+renameGroup(db, gridId, id, name)      // Rename a group
+deleteGroup(db, gridId, id)            // Delete (ungroups views via ON DELETE SET NULL)
+reorderGroups(db, gridId, orderedIds)  // Set sort_order by array position
+moveViewToGroup(db, gridId, viewId, groupId) // Assign view to group (null: ungrouped); throws if either is not in the grid
 ```
 
 ### Types
@@ -168,12 +170,12 @@ See [Architecture Plan](docs/architecture-plan.md) for the full rationale.
 ## Development
 
 ```bash
-npm install          # Install dependencies
-npm run dev          # Start dev server (demo app)
-npm run build        # Build library
-npm run package      # Package for npm (svelte-package + publint)
-npm run check        # Type checking
-npm test             # Run tests
+pnpm install         # Install dependencies
+pnpm dev             # Start dev server (demo app)
+pnpm build           # Build the demo and the package
+pnpm package         # Package for npm (svelte-package + publint)
+pnpm check           # Type checking
+pnpm test:run        # Run tests
 ```
 
 ## License
