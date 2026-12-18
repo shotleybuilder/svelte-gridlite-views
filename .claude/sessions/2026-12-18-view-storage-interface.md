@@ -16,7 +16,7 @@ issue: "#6"
 
 ## Todo
 
-- ⬜ Build: the contract and a reference storage. Files: `storage/types.ts`, `storage/rules.ts`, `src/tests/memory-storage.ts`, `src/tests/storage-contract.ts`, and a `memory-storage.test.ts` running the contract (S1–S5, S12).
+- ✅ Build: the contract and a reference storage. Files: `storage/types.ts`, `storage/rules.ts`, `src/tests/memory-storage.ts`, `src/tests/storage-contract.ts`, and a `memory-storage.test.ts` running the contract (S1–S5, S12).
 - ⬜ Build: the PGLite storage. Files: `db/views.ts` (`insertView`, with `saveView` as a wrapper), `db/groups.ts` (`insertGroup`, `createGroup` as a wrapper, the not-found checks), `db/rows.ts` (`ViewRow` and `ViewGroupRow` move here, re-exported from `types.ts` until todo 6), `storage/pglite.ts` and `pglite.test.ts` (the contract plus S7). The store still calls the wrappers, so `check` stays green.
 - ⬜ Build: the local storage. Files: `storage/local.ts` and `local.test.ts` (the contract plus S6).
 - ⬜ Build: the store over `ViewStorage`. Files: `stores/view-store.ts`, `view-store.test.ts` and `src/tests/helpers.ts` (S8, S9).
