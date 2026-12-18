@@ -20,7 +20,7 @@ The three components are light-only. `SaveViewModal` and `ViewSelector` are styl
 - ✅ Build: `SaveViewModal` on scoped CSS and tokens (Design 1–2). Its part of T1/T2 green; the component tests green.
 - ✅ Build: `ViewSelector` on scoped CSS and tokens (Design 1, 3), plus the line-242 test selector. Its part of T1/T2 green.
 - ✅ Build: `ViewSidebar`'s style block, with every colour on a token behind its alias (Design 1). T2 and T4 green.
-- ⬜ Build: the demo dark toggle, the docs and the CHANGELOG (Design 4).
+- ✅ Build: the demo dark toggle, the docs and the CHANGELOG (Design 4).
 - ⬜ Verify: the five checks, the pass-rule searches, and the demo in light and `?theme=dark` (Jason's eye, in a browser).
 - ⬜ Close: the push, and a comment on #5 (the token list, and that the stopgap can go), each on Jason's go.
 

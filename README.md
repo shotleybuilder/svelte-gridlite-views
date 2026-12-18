@@ -110,6 +110,10 @@ This library includes structured skill files in `.claude/skills/` optimised for 
 
 `ViewSelector` (dropdown) and `ViewSidebar` (persistent panel) are interchangeable — same `viewStore` prop, same `viewSelected` event. The sidebar also supports persisted group management with drag-and-drop.
 
+### Theming
+
+The three components read svelte-gridlite-kit's `--gl-*` custom properties (`--gl-bg`, `--gl-text`, `--gl-border`, `--gl-accent`…), with today's light colours as fallbacks. One map on `:root` themes the grid and the views alike, and the kit's `.gridlite-dark` class works too. They style themselves with scoped CSS and don't need your Tailwind. The token list and the deprecated 0.2 sidebar variables are in the [Components guide](.claude/skills/components/SKILL.md#theming-dark-mode).
+
 ### Store Factory
 
 ```typescript

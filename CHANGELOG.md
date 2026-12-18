@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Theming: all three components read svelte-gridlite-kit's `--gl-*` custom properties, with the 0.2 colours as fallbacks. One map themes the grid and the views alike, for example for dark mode, and the kit's `.gridlite-dark` works too. Light apps see no change (#5).
 - A storage interface, `ViewStorage`: the view store now runs over it, so saved views no longer need PGLite. Pass `initViewStore(storage, gridId)` one of the two storages below, or your own (for example your server); `ViewStorage` names the rules a storage must keep (#6).
   - `pgliteViewStorage(db)`: today's `_gridlite_views` and `_gridlite_view_groups` tables and migrations, with live queries for writes made elsewhere. The tables don't change.
   - `localStorageViewStorage(prefix)`: one versioned JSON document per grid, with column state too; other tabs' writes show through the `storage` event.
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `ViewSelector` and `SaveViewModal` style themselves with scoped CSS instead of Tailwind utility classes. They no longer depend on the app's Tailwind build (#5).
 - `initViewStore`'s first argument is a `ViewStorage` (#6).
 - `@electric-sql/pglite` is an optional peer dependency, needed only for `pgliteViewStorage` (#6).
 - The store keeps its own copy of the grid's views and groups, refreshed after each write and on the storage's `watch`. `recentViews`, `nameExists` and `getStorageStats` read that copy (#6).
@@ -39,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
+- `ViewSidebar`'s 0.2 colour variables (`--sidebar-bg`, `--text-primary`, `--hover-bg`…). They still work in 0.3.x, read before their `--gl-*` token, and are removed in 0.4.0. The Components guide maps each one to its token (#5).
 - `initViewStore(db, gridId)` with a PGLite instance: it still works in 0.3.x, wrapped in `pgliteViewStorage(db)`, with a one-time console warning. Pass `pgliteViewStorage(db)` instead; the overload is removed in 0.4.0 (#6).
 
 ### Removed
@@ -47,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In an app that doesn't run Tailwind over the package, `ViewSelector`'s dropdown had no position or background and its row actions always showed, and `SaveViewModal` had no overlay. `SaveViewModal`'s scrim used `bg-opacity-50`, which Tailwind v4 dropped (#5).
 - `SaveViewModal`: Ctrl+Enter twice saved two views and fired `save` twice, and Escape mid-save closed the modal while the save still landed. Focus now moves into the dialog, stays there, and returns on close; two mounted modals no longer share element ids (#12).
 - `ViewSelector`: Enter on a focused button no longer loads the highlighted view; the highlight follows its view when the list re-sorts; buttons are named and reachable by keyboard; duplicate names fit 100 characters (#12).
 - `ViewSidebar`: the view count no longer goes stale; the group header is a real button, so Enter on Rename no longer also collapses the group; actions are reachable by keyboard; drops on fallback groups no longer reject unhandled (#12).

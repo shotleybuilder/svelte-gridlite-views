@@ -105,6 +105,8 @@ Components accept `viewStore: ViewStoreBundle` as a prop:
 <SaveViewModal {viewStore} bind:open={showModal} config={currentConfig} on:save={handler} />
 ```
 
+Styling: scoped CSS only (no Tailwind in the components), and every colour is `var(--gl-<token>, <light colour>)` with svelte-gridlite-kit's token names. In ViewSidebar, the 0.2 variable comes first (deprecated, removed in 0.4.0). `src/tests/theme.test.ts` scans for this.
+
 ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable — same `viewStore` prop, same `viewSelected` event. The sidebar also supports persisted group management (create/rename/delete groups, drag-and-drop views between groups).
 
 ### SQL Tables

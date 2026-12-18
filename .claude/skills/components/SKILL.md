@@ -1,6 +1,6 @@
 ---
 name: gridlite-views-components
-description: "ViewSelector, ViewSidebar & SaveViewModal component reference: props, events, keyboard shortcuts, Update vs Save New pattern, group management, drag-and-drop. Use when integrating view UI components."
+description: "ViewSelector, ViewSidebar & SaveViewModal component reference: props, events, keyboard shortcuts, Update vs Save New pattern, group management, drag-and-drop, theming with the --gl-* tokens (dark mode). Use when integrating or theming view UI components."
 user-invocable: true
 ---
 
@@ -239,7 +239,7 @@ interface ViewGroup {
 - **Active view highlighting**: Selected view shown in blue
 - **Modified indicator**: Asterisk (*) when active view has unsaved changes
 - **Storage stats**: Shows X/50 views in header, following every save and delete
-- **CSS custom properties**: Full theming support (--sidebar-bg, --sidebar-border, etc.)
+- **Theming**: the `--gl-*` tokens shared with svelte-gridlite-kit (see Theming below)
 
 ### Group Management
 
@@ -264,17 +264,63 @@ Views can be dragged between groups using native HTML5 drag-and-drop:
 - **Without a mouse**: each view row in a group or Ungrouped has a "Move to group" button listing the other groups (and Ungrouped); picking one moves the view and fires `viewMoved`, as a drop does
 - **Fallback groups** (the `groups` prop) aren't stored, so they take no drops and show no move or reorder controls
 
-### CSS Custom Properties
+### Deprecated sidebar variables
+
+0.2's sidebar-only variables still work in 0.3.x. Each is read before its `--gl-*` token, and they are removed in 0.4.0. Map `--gl-*` instead:
+
+| 0.2 variable | `--gl-*` token |
+|---|---|
+| `--sidebar-bg` | `--gl-bg` (popovers), `--gl-bg-subtle` (the panel) |
+| `--sidebar-border` | `--gl-border` |
+| `--text-primary`, `--text-secondary` | `--gl-text`, `--gl-text-secondary` |
+| `--text-muted` | `--gl-text-muted`, `--gl-text-subtle` (the faintest text) |
+| `--hover-bg` | `--gl-bg-muted` |
+| `--input-bg`, `--input-border` | `--gl-bg`, `--gl-border-strong` |
+| `--focus-color`, `--focus-ring` | `--gl-accent`, `--gl-focus-ring` |
+| `--selected-bg`, `--selected-text` | `--gl-accent-soft`, `--gl-accent` |
+| `--drop-target-bg`, `--drop-target-border` | `--gl-accent-soft`, `--gl-accent-border` |
+| `--pin-color`, `--modified-color` | `--gl-warning` |
+| `--badge-bg`, `--badge-text` | `--gl-bg-emphasis`, `--gl-text-muted` |
+| `--delete-color`, `--confirm-color` | `--gl-danger`, `--gl-success` (their hovers: `--gl-danger-soft`, `--gl-success-soft`) |
+| `--error-color`, `--error-bg`, `--error-border` | `--gl-danger`, `--gl-danger-soft`, `--gl-danger-border` |
+| `--scrollbar-thumb`, `--scrollbar-thumb-hover` | `--gl-border-strong`, `--gl-text-subtle` |
+
+`--sidebar-font` (the font family) isn't a colour and stays.
+
+---
+
+## Theming (dark mode)
+
+All three components read svelte-gridlite-kit's `--gl-*` custom properties, so one map themes the grid and the views alike (since 0.3.0). Each has today's light colour as its fallback: an app that sets nothing sees the 0.2 look. The package ships no palette and doesn't read `prefers-color-scheme`.
+
+**Map the tokens** to your design system on any ancestor:
 
 ```css
---sidebar-bg, --sidebar-border, --sidebar-font,
---input-border, --input-bg, --focus-color, --focus-ring,
---text-primary, --text-secondary, --text-muted,
---hover-bg, --selected-bg, --selected-text,
---pin-color, --badge-bg, --badge-text, --modified-color,
---delete-color, --confirm-color,
---scrollbar-thumb, --scrollbar-thumb-hover
+:root {
+  --gl-bg: var(--app-surface);
+  --gl-bg-subtle: var(--app-surface-2);
+  --gl-text: var(--app-ink);
+  --gl-border: var(--app-line);
+  --gl-accent: var(--app-brand);
+  /* … */
+}
 ```
+
+**Or use the kit's dark palette:** with svelte-gridlite-kit's CSS loaded, `class="gridlite-dark"` (or `data-gridlite-theme="dark"`) on an ancestor of the components themes them too.
+
+| Token | Used for |
+|---|---|
+| `--gl-bg`, `--gl-bg-subtle`, `--gl-bg-muted`, `--gl-bg-emphasis` | Panels, the dropdown and dialog; subtle areas; hover; badges |
+| `--gl-text`, `--gl-text-secondary`, `--gl-text-muted`, `--gl-text-subtle` | Text, from strongest to faintest |
+| `--gl-border`, `--gl-border-strong` | Dividers; inputs and buttons |
+| `--gl-accent`, `--gl-accent-hover`, `--gl-accent-soft`, `--gl-accent-border`, `--gl-on-accent`, `--gl-focus-ring` | The Save button, focus, the active and highlighted view, drop targets |
+| `--gl-danger`, `--gl-danger-soft`, `--gl-danger-border` | Delete, errors, the required mark |
+| `--gl-success`, `--gl-success-soft` | Confirm, the dialog's ticks |
+| `--gl-warning` | The pin and the modified marker |
+
+The modal scrim and the drop shadows stay black with alpha, on both themes.
+
+**No Tailwind needed:** since 0.3.0, `ViewSelector` and `SaveViewModal` style themselves with scoped CSS, like `ViewSidebar`. They no longer rely on the app's Tailwind build. Their class names (`vs-*`, `svm-*`) aren't part of the API.
 
 ---
 

@@ -8,6 +8,7 @@
   - Default view auto-load on mount
   - Storage stats display
   - Either storage: PGLite in memory (default) or localStorage (?storage=local)
+  - Theming through the --gl-* tokens: ?theme=dark maps a dark palette (#5)
   - Multiple filter/sort configurations to save as views
 
   For focused integration patterns, see .claude/skills/:
@@ -175,10 +176,24 @@
 
 	// --- Storage: ?storage=local keeps views in localStorage across reloads ---
 	let storageKind: 'pglite' | 'local' = 'pglite';
+	// --- Theme: ?theme=dark sets the dark --gl-* map on the page (#5) ---
+	let dark = false;
+
+	/** The demo's query string with one parameter changed. */
+	function demoHref(key: 'storage' | 'theme', value: string | null): string {
+		const params = new URLSearchParams({
+			...(storageKind === 'local' ? { storage: 'local' } : {}),
+			...(dark ? { theme: 'dark' } : {})
+		});
+		if (value === null) params.delete(key);
+		else params.set(key, value);
+		return params.toString();
+	}
 
 	onMount(async () => {
-		storageKind =
-			new URL(location.href).searchParams.get('storage') === 'local' ? 'local' : 'pglite';
+		const params = new URL(location.href).searchParams;
+		storageKind = params.get('storage') === 'local' ? 'local' : 'pglite';
+		dark = params.get('theme') === 'dark';
 
 		if (storageKind === 'local') {
 			viewStore = initViewStore(localStorageViewStorage('gridlite-views-demo'), 'demo-grid');
@@ -378,7 +393,7 @@
 	<title>Saved Views Demo - svelte-gridlite-views</title>
 </svelte:head>
 
-<div class="container">
+<div class="container" class:demo-dark={dark}>
 	<header>
 		<h1>Saved Views Demo</h1>
 		<p>Save and restore table configurations, over PGLite or localStorage</p>
@@ -386,11 +401,17 @@
 			Storage:
 			{#if storageKind === 'local'}
 				localStorage (views persist across reloads) ·
-				<a href={resolve('/demo')} data-sveltekit-reload>use PGLite</a>
+				<a href={resolve(`/demo?${demoHref('storage', null)}`)} data-sveltekit-reload>use PGLite</a>
 			{:else}
 				PGLite in memory (views reset on reload) ·
-				<a href={resolve('/demo?storage=local')} data-sveltekit-reload>use localStorage</a>
+				<a href={resolve(`/demo?${demoHref('storage', 'local')}`)} data-sveltekit-reload
+					>use localStorage</a
+				>
 			{/if}
+			· Theme: {dark ? 'dark' : 'light'} ·
+			<a href={resolve(`/demo?${demoHref('theme', dark ? null : 'dark')}`)} data-sveltekit-reload
+				>use {dark ? 'light' : 'dark'}</a
+			>
 		</p>
 	</header>
 
@@ -576,6 +597,39 @@
 </div>
 
 <style>
+	/* The dark check for #5: a copy of svelte-gridlite-kit's dark palette
+	   (gridlite.css, .gridlite-dark), set on the page. The library ships
+	   none; an app maps --gl-* itself or uses the kit's class. */
+	.demo-dark {
+		--gl-bg: #1a1b1e;
+		--gl-bg-subtle: #25262b;
+		--gl-bg-muted: #2c2e33;
+		--gl-bg-emphasis: #373a40;
+		--gl-text: #e9ecef;
+		--gl-text-secondary: #c1c2c5;
+		--gl-text-muted: #909296;
+		--gl-text-subtle: #6c6f75;
+		--gl-border: #373a40;
+		--gl-border-strong: #4a4d54;
+		--gl-accent: #5c7cfa;
+		--gl-accent-hover: #748ffc;
+		--gl-accent-soft: rgba(92, 124, 250, 0.16);
+		--gl-accent-border: #4263eb;
+		--gl-on-accent: #fff;
+		--gl-focus-ring: rgba(92, 124, 250, 0.35);
+		--gl-danger: #fa5252;
+		--gl-danger-soft: rgba(250, 82, 82, 0.15);
+		--gl-danger-border: rgba(250, 82, 82, 0.4);
+		--gl-success: #40c057;
+		--gl-success-soft: rgba(64, 192, 87, 0.15);
+		--gl-warning: #fab005;
+		--gl-warning-soft: rgba(250, 176, 5, 0.15);
+		--gl-highlight: rgba(250, 176, 5, 0.35);
+		color-scheme: dark;
+		background: var(--gl-bg);
+		color: var(--gl-text);
+	}
+
 	.demo-layout {
 		display: flex;
 		gap: 0;
