@@ -89,11 +89,15 @@ describe("groups are scoped by grid", () => {
     return r.rows[0];
   }
 
-  it("ignores rename, icon, reorder and delete from another grid", async () => {
+  it("refuses rename and icon, ignores reorder and delete, from another grid", async () => {
     const a = await createGroup(db, "g", { name: "A" });
     const b = await createGroup(db, "g", { name: "B" });
-    await renameGroup(db, "h", a.id, "Z");
-    await updateGroupIcon(db, "h", a.id, "folder");
+    await expect(renameGroup(db, "h", a.id, "Z")).rejects.toThrow(
+      "Group not found in this grid",
+    );
+    await expect(updateGroupIcon(db, "h", a.id, "folder")).rejects.toThrow(
+      "Group not found in this grid",
+    );
     await reorderGroups(db, "h", [b.id, a.id]);
     await deleteGroup(db, "h", a.id);
     expect(await group(a.id)).toEqual({ name: "A", icon: null, sort_order: 0 });

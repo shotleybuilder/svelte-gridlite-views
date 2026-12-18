@@ -3,7 +3,7 @@ import { runViewMigrations } from "./migrations.js";
 import { saveView, loadViews, rowToView } from "./views.js";
 import { createGroup } from "./groups.js";
 import { memoryDb, config } from "../../tests/helpers.js";
-import type { ViewRow } from "../types.js";
+import type { ViewRow } from "./rows.js";
 
 // #11 (S1 Finding 7, Decision 3): TIMESTAMP columns hold the UTC wall clock,
 // but PGLite parses them as local time. Read them in a zone west of UTC.

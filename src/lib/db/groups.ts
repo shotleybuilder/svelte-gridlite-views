@@ -6,7 +6,9 @@
  */
 
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
-import type { ViewGroup, ViewGroupRow, ViewGroupInput } from "../types.js";
+import type { ViewGroup, ViewGroupInput } from "../types.js";
+import type { GroupRecord } from "../storage/types.js";
+import type { ViewGroupRow } from "./rows.js";
 import { GROUP_LIMIT } from "./limits.js";
 import { toIso, utcColumns } from "./timestamps.js";
 
@@ -29,23 +31,32 @@ export function rowToGroup(row: ViewGroupRow): ViewGroup {
 
 // ─── CRUD ─────────────────────────────────────────────────────────
 
-export async function createGroup(
+/**
+ * Insert a group record as given (id, timestamps) with the next sort_order.
+ * One statement: the count check, the next sort_order and the insert, so
+ * concurrent calls can't pass the limit or share a sort_order. A duplicate
+ * name fails on the UNIQUE (grid_id, name) constraint (code 23505).
+ */
+export async function insertGroup(
   db: PGliteWithLive,
   gridId: string,
-  input: ViewGroupInput,
+  group: GroupRecord,
 ): Promise<ViewGroup> {
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
-
-  // One statement: the count check, the next sort_order and the insert, so
-  // concurrent calls can't pass the limit or share a sort_order.
   const inserted = await db.query(
     `INSERT INTO _gridlite_view_groups (id, grid_id, name, icon, sort_order, created_at, updated_at)
 		 SELECT $1, $2, $3, $4,
 		        COALESCE((SELECT MAX(sort_order) FROM _gridlite_view_groups WHERE grid_id = $2), -1) + 1,
-		        $5::timestamp, $5::timestamp
+		        $5::timestamp, $7::timestamp
 		 WHERE (SELECT COUNT(*) FROM _gridlite_view_groups WHERE grid_id = $2) < $6`,
-    [id, gridId, input.name, input.icon ?? null, now, GROUP_LIMIT],
+    [
+      group.id,
+      gridId,
+      group.name,
+      group.icon ?? null,
+      group.createdAt,
+      GROUP_LIMIT,
+      group.updatedAt,
+    ],
   );
   if (!inserted.affectedRows) {
     throw new Error(`Group limit reached (${GROUP_LIMIT} groups per grid)`);
@@ -53,10 +64,27 @@ export async function createGroup(
 
   const result = await db.query<ViewGroupRow>(
     `${GROUP_SELECT} WHERE grid_id = $1 AND id = $2`,
-    [gridId, id],
+    [gridId, group.id],
   );
 
   return rowToGroup(result.rows[0]);
+}
+
+/** Build a new group record from input (a new id, now) and insert it. */
+export async function createGroup(
+  db: PGliteWithLive,
+  gridId: string,
+  input: ViewGroupInput,
+): Promise<ViewGroup> {
+  const now = new Date().toISOString();
+  return insertGroup(db, gridId, {
+    id: crypto.randomUUID(),
+    gridId,
+    name: input.name,
+    icon: input.icon,
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 export async function renameGroup(
@@ -65,10 +93,11 @@ export async function renameGroup(
   id: string,
   newName: string,
 ): Promise<void> {
-  await db.query(
+  const result = await db.query(
     `UPDATE _gridlite_view_groups SET name = $1, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $2 AND id = $3`,
     [newName, gridId, id],
   );
+  if (!result.affectedRows) throw new Error("Group not found in this grid");
 }
 
 export async function updateGroupIcon(
@@ -77,10 +106,11 @@ export async function updateGroupIcon(
   id: string,
   icon: string | null,
 ): Promise<void> {
-  await db.query(
+  const result = await db.query(
     `UPDATE _gridlite_view_groups SET icon = $1, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $2 AND id = $3`,
     [icon, gridId, id],
   );
+  if (!result.affectedRows) throw new Error("Group not found in this grid");
 }
 
 export async function deleteGroup(

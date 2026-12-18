@@ -6,7 +6,8 @@
  */
 
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
-import type { SavedView, SavedViewInput, ViewRow } from "../types.js";
+import type { SavedView, SavedViewInput } from "../types.js";
+import type { ViewRow } from "./rows.js";
 import { VIEW_LIMIT } from "./limits.js";
 import { toIso, utcColumns } from "./timestamps.js";
 
@@ -58,65 +59,95 @@ export function rowToView(row: ViewRow): SavedView {
 // ─── CRUD ─────────────────────────────────────────────────────────
 
 /**
- * Insert a view. One statement checks the grid's view count and name
- * uniqueness and inserts, so concurrent saves can't pass the limit or
- * duplicate a name. Throws "View limit reached (50 views per grid)" or
- * 'A view named "<name>" already exists'. Lengths are the store's to check.
+ * Insert a view record as given (id, group, usage, timestamps); it is
+ * stored as not the default. One statement checks the grid's view count,
+ * name uniqueness and the group and inserts, so concurrent inserts can't
+ * pass the limit or duplicate a name. Throws "View limit reached (50 views
+ * per grid)", 'A view named "<name>" already exists' or "Group not found
+ * in this grid". Lengths are the store's to check.
  */
-export async function saveView(
+export async function insertView(
   db: PGliteWithLive,
   gridId: string,
-  input: SavedViewInput,
+  view: SavedView,
 ): Promise<SavedView> {
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
-
   const inserted = await db.query(
     `INSERT INTO _gridlite_views
-			(id, grid_id, name, description, filters, filter_logic, sorting,
+			(id, grid_id, group_id, name, description, filters, filter_logic, sorting,
 			 grouping, column_visibility, column_order, column_widths, page_size,
 			 original_query, is_default, usage_count, last_used, created_at, updated_at)
-		 SELECT $1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb,
-		        $10::jsonb, $11::jsonb, $12::int, $13, FALSE, 0,
-		        $14::timestamp, $14::timestamp, $14::timestamp
+		 SELECT $1, $2, $16, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb,
+		        $10::jsonb, $11::jsonb, $12::int, $13, FALSE, $17::int,
+		        $18::timestamp, $14::timestamp, $19::timestamp
 		 WHERE (SELECT COUNT(*) FROM _gridlite_views WHERE grid_id = $2) < $15
 		   AND NOT EXISTS (
 		     SELECT 1 FROM _gridlite_views WHERE grid_id = $2 AND name = $3
-		   )`,
+		   )
+		   AND ($16::text IS NULL OR EXISTS (
+		     SELECT 1 FROM _gridlite_view_groups WHERE grid_id = $2 AND id = $16
+		   ))`,
     [
-      id,
+      view.id,
       gridId,
-      input.name,
-      input.description?.trim() || null,
-      JSON.stringify(input.config.filters),
-      input.config.filterLogic ?? "and",
-      JSON.stringify(input.config.sorting ?? []),
-      JSON.stringify(input.config.grouping ?? []),
-      JSON.stringify(input.config.columnVisibility ?? {}),
-      JSON.stringify(input.config.columnOrder ?? []),
-      JSON.stringify(input.config.columnWidths ?? {}),
-      input.config.pageSize ?? null,
-      input.originalQuery ?? null,
-      now,
+      view.name,
+      view.description ?? null,
+      JSON.stringify(view.config.filters ?? []),
+      view.config.filterLogic ?? "and",
+      JSON.stringify(view.config.sorting ?? []),
+      JSON.stringify(view.config.grouping ?? []),
+      JSON.stringify(view.config.columnVisibility ?? {}),
+      JSON.stringify(view.config.columnOrder ?? []),
+      JSON.stringify(view.config.columnWidths ?? {}),
+      view.config.pageSize ?? null,
+      view.originalQuery ?? null,
+      view.createdAt,
       VIEW_LIMIT,
+      view.groupId ?? null,
+      view.usageCount ?? 0,
+      view.lastUsed,
+      view.updatedAt,
     ],
   );
 
   if (!inserted.affectedRows) {
     const count = await getViewCount(db, gridId);
-    throw new Error(
-      count >= VIEW_LIMIT
-        ? `View limit reached (${VIEW_LIMIT} views per grid)`
-        : `A view named "${input.name}" already exists`,
-    );
+    if (count >= VIEW_LIMIT) {
+      throw new Error(`View limit reached (${VIEW_LIMIT} views per grid)`);
+    }
+    if (await nameExists(db, gridId, view.name)) {
+      throw new Error(`A view named "${view.name}" already exists`);
+    }
+    throw new Error("Group not found in this grid");
   }
 
   const result = await db.query<ViewRow>(
     `${VIEW_SELECT} WHERE grid_id = $1 AND id = $2`,
-    [gridId, id],
+    [gridId, view.id],
   );
 
   return rowToView(result.rows[0]);
+}
+
+/** Build a new view record from input (a new id, now) and insert it. */
+export async function saveView(
+  db: PGliteWithLive,
+  gridId: string,
+  input: SavedViewInput,
+): Promise<SavedView> {
+  const now = new Date().toISOString();
+  return insertView(db, gridId, {
+    id: crypto.randomUUID(),
+    gridId,
+    name: input.name,
+    description: input.description?.trim() || undefined,
+    config: input.config,
+    originalQuery: input.originalQuery,
+    isDefault: false,
+    usageCount: 0,
+    lastUsed: now,
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 export async function loadView(
