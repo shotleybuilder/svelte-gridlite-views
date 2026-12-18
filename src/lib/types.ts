@@ -168,6 +168,8 @@ export interface ViewActions {
 }
 
 export interface ViewStoreBundle {
+  /** The grid these views belong to, as passed to initViewStore. */
+  gridId: string;
   savedViews: Readable<SavedView[]>;
   recentViews: Readable<SavedView[]>;
   savedGroups: Readable<ViewGroup[]>;

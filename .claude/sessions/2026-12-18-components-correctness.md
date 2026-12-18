@@ -22,7 +22,7 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 
 - ✅ **Fix:** SaveViewModal: double save, store errors, dialog focus, ids, textarea, failed store (Designs 1, 7); C1–C5 and C20 (modal) green
 - ✅ **Fix:** ViewSelector: `viewSelected` guard, keyboard model, selection by id, keyed lists, names, errors, duplicate names, failed store (Designs 2, 7); C6–C10 and C20 (selector) green
-- ⬜ **Fix:** ViewSidebar state: `gridId` on the bundle and the fake, count, per-grid reactive `storageKey`, errors and refusals, fallback groups, `viewSelected` guard, failed store (Designs 3, 7); C11–C14, C17–C19 and C20 (sidebar) green
+- ✅ **Fix:** ViewSidebar state: `gridId` on the bundle and the fake, count, per-grid reactive `storageKey`, errors and refusals, fallback groups, `viewSelected` guard, failed store (Designs 3, 7); C11–C14, C17–C19 and C20 (sidebar) green
 - ⬜ **Fix:** ViewSidebar keyboard: group toggle button, focus-within actions, Move to group, Move up/down, names, `focusOnMount` (Design 4); C15–C16 green
 - ⬜ **Fix:** debt: demo lint, unused imports, S0 overrides removed (Design 5)
 - ⬜ **Fix:** docs: the components and Store API skills, README, CLAUDE.md, CHANGELOG (Design 6)
@@ -85,6 +85,16 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 - **C9:** the trigger had no `aria-expanded`.
 - **C10:** the copy of a 98-character name was 105 characters.
 - **C20 (selector):** no message was shown for a failed store.
+
+**Todo 3 (ViewSidebar state):**
+- **C11:** the count read `0/50` from `getStorageStats`, not `1/50` from the views.
+- **C12:** a refused `createGroup` showed no message.
+- **C13:** a drop on a fallback group called `moveViewToGroup`.
+- **C14:** state went to the shared key; `view-sidebar-state:a` was empty. A first run failed on `localStorage` itself: Node's own global (undefined without `--localstorage-file`) hides jsdom's, so the tests now stub an in-memory one.
+- **C17:** `viewSelected` fired for a view that didn't load.
+- **C19:** a refused view rename showed no message, and its rejection went unhandled.
+- **C20 (sidebar):** no message was shown for a failed store.
+- **C18:** green before the fix, by design: those events already carried their documented details. It guards them from now on.
 
 ## Findings
 

@@ -20,10 +20,15 @@ export function view(over: Partial<SavedView> = {}): SavedView {
 }
 
 /** A ViewStoreBundle over plain writables, with every action a mock. */
-export function fakeStore(views: SavedView[] = [], groups: ViewGroup[] = []) {
+export function fakeStore(
+  views: SavedView[] = [],
+  groups: ViewGroup[] = [],
+  gridId = "g",
+) {
   const savedViews = writable(views);
   const activeViewId = writable<string | null>(null);
   const store: ViewStoreBundle = {
+    gridId,
     savedViews,
     recentViews: writable<SavedView[]>([]),
     savedGroups: writable(groups),
@@ -54,7 +59,18 @@ export function fakeStore(views: SavedView[] = [], groups: ViewGroup[] = []) {
       waitForReady: vi.fn(async () => {}),
     },
     groupActions: {
-      createGroup: vi.fn(),
+      createGroup: vi.fn(async (input) => {
+        const now = new Date().toISOString();
+        return {
+          id: crypto.randomUUID(),
+          gridId,
+          name: input.name,
+          icon: input.icon,
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        };
+      }),
       renameGroup: vi.fn(async () => {}),
       updateGroupIcon: vi.fn(async () => {}),
       deleteGroup: vi.fn(async () => {}),

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/svelte";
+import { render, screen, fireEvent, within } from "@testing-library/svelte";
 import ViewSelector from "../lib/components/ViewSelector.svelte";
 import ViewSidebar from "../lib/components/ViewSidebar.svelte";
 import SaveViewModal from "../lib/components/SaveViewModal.svelte";
@@ -7,11 +7,27 @@ import { fakeStore, view } from "./fake-store.js";
 import { config } from "./helpers.js";
 import type { Writable } from "svelte/store";
 import { tick } from "svelte";
-import type { SavedView } from "../lib/types.js";
+import type { SavedView, ViewGroup } from "../lib/types.js";
+
+// Node's own localStorage global (undefined without --localstorage-file)
+// hides jsdom's, so the tests get an in-memory one.
+function memoryStorage(): Storage {
+  const data = new Map<string, string>();
+  return {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (k) => data.get(k) ?? null,
+    key: (i) => [...data.keys()][i] ?? null,
+    removeItem: (k) => void data.delete(k),
+    setItem: (k, v) => void data.set(k, String(v)),
+  };
+}
 
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
-  globalThis.localStorage?.clear();
+  vi.stubGlobal("localStorage", memoryStorage());
 });
 
 describe("ViewSelector", () => {
@@ -351,6 +367,239 @@ describe("ViewSelector behaviour", () => {
     render(ViewSelector, { viewStore: store });
     await openSelector();
     expect(screen.getByText("Saved views are unavailable: boom")).toBeTruthy();
+    expect(screen.queryByText("A")).toBeNull();
+  });
+});
+
+// ── #12: ViewSidebar state and errors (Design 3, 7) ──────────────
+
+function group(over: Partial<ViewGroup> = {}): ViewGroup {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    gridId: "g",
+    name: "G",
+    sortOrder: 0,
+    createdAt: now,
+    updatedAt: now,
+    ...over,
+  };
+}
+
+function setViews(store: ReturnType<typeof fakeStore>, views: SavedView[]) {
+  (store.savedViews as unknown as Writable<SavedView[]>).set(views);
+}
+
+describe("ViewSidebar state and errors", () => {
+  it("C11 the count follows savedViews", async () => {
+    const a = view({ name: "A" });
+    const store = fakeStore([a]);
+    render(ViewSidebar, { viewStore: store });
+    await tick();
+    expect(screen.getByText("1/50")).toBeTruthy();
+    setViews(store, [a, view({ name: "B" })]);
+    await tick();
+    expect(screen.getByText("2/50")).toBeTruthy();
+    expect(store.actions.getStorageStats).not.toHaveBeenCalled();
+  });
+
+  it("C12 a refused createGroup shows the message and keeps the input", async () => {
+    const store = fakeStore();
+    vi.mocked(store.groupActions.createGroup).mockRejectedValue(
+      new Error('A group named "G" already exists'),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(ViewSidebar, { viewStore: store });
+    await fireEvent.click(screen.getByTitle("New group"));
+    const input = screen.getByPlaceholderText("Group name...");
+    await fireEvent.input(input, { target: { value: "G" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(
+      await screen.findByText('A group named "G" already exists'),
+    ).toBeTruthy();
+    expect(screen.getByPlaceholderText("Group name...")).toBeTruthy();
+  });
+
+  it("C13 fallback groups take no drops and offer no move controls", async () => {
+    const a = view({ name: "A" });
+    const store = fakeStore([a]);
+    render(ViewSidebar, {
+      viewStore: store,
+      groups: [{ id: "p1", name: "P", sortOrder: 0 } as ViewGroup],
+    });
+    const row = screen.getByText("A").closest("li")!;
+    await fireEvent.dragStart(row);
+    await fireEvent.drop(screen.getByRole("group", { name: "P" }));
+    expect(store.groupActions.moveViewToGroup).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: /^Move .* to group/ }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Move group/ })).toBeNull();
+  });
+
+  it("C14 sidebar state is kept per grid, reads the old key once, follows a swap", async () => {
+    const a = view({ name: "A", gridId: "a" });
+    const b = view({ name: "B", gridId: "b" });
+    const storeA = fakeStore([a], [], "a");
+    const storeB = fakeStore([b], [], "b");
+
+    const one = render(ViewSidebar, { viewStore: storeA });
+    await fireEvent.click(within(one.container).getByTitle("Pin"));
+    expect(localStorage.getItem("view-sidebar-state:a")).toContain(a.id);
+    expect(localStorage.getItem("view-sidebar-state:b")).toBeNull();
+    one.unmount();
+
+    // The old shared default key is read once by a grid with no state yet
+    localStorage.clear();
+    localStorage.setItem(
+      "view-sidebar-state",
+      JSON.stringify({ collapsedGroups: [], pinnedViews: [b.id] }),
+    );
+    const two = render(ViewSidebar, { viewStore: storeB });
+    await tick();
+    expect(within(two.container).getByText("Pinned")).toBeTruthy();
+    expect(localStorage.getItem("view-sidebar-state:b")).toContain(b.id);
+    two.unmount();
+
+    // A swapped viewStore loads the new grid's state
+    localStorage.clear();
+    localStorage.setItem(
+      "view-sidebar-state:b",
+      JSON.stringify({ collapsedGroups: [], pinnedViews: [b.id] }),
+    );
+    const three = render(ViewSidebar, { viewStore: storeA });
+    await tick();
+    expect(within(three.container).queryByText("Pinned")).toBeNull();
+    await three.rerender({ viewStore: storeB });
+    await tick();
+    expect(within(three.container).getByText("Pinned")).toBeTruthy();
+  });
+
+  it("C17 fires viewSelected only for a loaded view; shows load errors", async () => {
+    const store = fakeStore([view({ name: "A" })]);
+    const onSelected = vi.fn();
+    render(ViewSidebar, {
+      props: { viewStore: store },
+      events: { viewSelected: onSelected },
+    });
+    await fireEvent.click(screen.getByText("A"));
+    await tick();
+    expect(onSelected).not.toHaveBeenCalled();
+    expect(await screen.findByText("This view no longer exists")).toBeTruthy();
+
+    vi.mocked(store.actions.load).mockRejectedValueOnce(new Error("db gone"));
+    await fireEvent.click(screen.getByText("A"));
+    expect(await screen.findByText("db gone")).toBeTruthy();
+  });
+
+  it("C18 fires deleteView, pin and groupRenamed with their details", async () => {
+    const g = group({ name: "G" });
+    const a = view({ name: "A", groupId: g.id });
+    const store = fakeStore([a], [g]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const onDelete = vi.fn();
+    const onPin = vi.fn();
+    const onGroupRenamed = vi.fn();
+    render(ViewSidebar, {
+      props: { viewStore: store },
+      events: {
+        deleteView: onDelete,
+        pin: onPin,
+        groupRenamed: onGroupRenamed,
+      },
+    });
+    await fireEvent.click(screen.getByTitle("Pin"));
+    expect(onPin.mock.calls[0][0].detail).toEqual({ view: a, isPinned: true });
+
+    await fireEvent.click(screen.getByTitle("Delete"));
+    await vi.waitFor(() => expect(onDelete).toHaveBeenCalled());
+    expect(onDelete.mock.calls[0][0].detail).toEqual({ id: a.id });
+
+    await fireEvent.click(screen.getByTitle("Rename group"));
+    const input = screen.getByDisplayValue("G");
+    await fireEvent.input(input, { target: { value: "H" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    await vi.waitFor(() => expect(onGroupRenamed).toHaveBeenCalled());
+    expect(onGroupRenamed.mock.calls[0][0].detail).toEqual({
+      id: g.id,
+      name: "H",
+    });
+  });
+
+  it("C19 refusals keep inputs open; failed actions show and then clear", async () => {
+    const g1 = group({ name: "G1", sortOrder: 0 });
+    const g2 = group({ name: "G2", sortOrder: 1 });
+    const a = view({ name: "A", groupId: g1.id });
+    const store = fakeStore([a], [g1, g2]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(ViewSidebar, { viewStore: store });
+
+    // A refused view rename keeps its input
+    vi.mocked(store.actions.rename).mockRejectedValueOnce(
+      new Error('A view named "B" already exists'),
+    );
+    await fireEvent.click(screen.getByTitle("Rename"));
+    let input = screen.getByDisplayValue("A");
+    await fireEvent.input(input, { target: { value: "B" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(
+      await screen.findByText('A view named "B" already exists'),
+    ).toBeTruthy();
+    expect(screen.getByDisplayValue("B")).toBeTruthy();
+    await fireEvent.keyDown(screen.getByDisplayValue("B"), { key: "Escape" });
+
+    // A refused group rename keeps its input
+    vi.mocked(store.groupActions.renameGroup).mockRejectedValueOnce(
+      new Error('A group named "G2" already exists'),
+    );
+    await fireEvent.click(screen.getAllByTitle("Rename group")[0]);
+    input = screen.getByDisplayValue("G1");
+    await fireEvent.input(input, { target: { value: "G2" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(
+      await screen.findByText('A group named "G2" already exists'),
+    ).toBeTruthy();
+    expect(screen.getByDisplayValue("G2")).toBeTruthy();
+    await fireEvent.keyDown(screen.getByDisplayValue("G2"), { key: "Escape" });
+
+    // Delete, set default, move and reorder failures show their message
+    vi.mocked(store.actions.delete).mockRejectedValueOnce(
+      new Error("no delete"),
+    );
+    await fireEvent.click(screen.getByTitle("Delete"));
+    expect(await screen.findByText("no delete")).toBeTruthy();
+
+    vi.mocked(store.actions.setDefaultView).mockRejectedValueOnce(
+      new Error("no default"),
+    );
+    await fireEvent.click(screen.getByTitle("Set as default"));
+    expect(await screen.findByText("no default")).toBeTruthy();
+    expect(screen.queryByText("no delete")).toBeNull();
+
+    vi.mocked(store.groupActions.moveViewToGroup).mockRejectedValueOnce(
+      new Error("no move"),
+    );
+    await fireEvent.dragStart(screen.getByText("A").closest("li")!);
+    await fireEvent.drop(screen.getByRole("group", { name: "G2" }));
+    expect(await screen.findByText("no move")).toBeTruthy();
+
+    vi.mocked(store.groupActions.reorderGroups).mockRejectedValueOnce(
+      new Error("no reorder"),
+    );
+    const headers = document.querySelectorAll(".group-header");
+    await fireEvent.dragStart(headers[1]);
+    await fireEvent.drop(screen.getByRole("group", { name: "G1" }));
+    expect(await screen.findByText("no reorder")).toBeTruthy();
+  });
+
+  it("C20 a failed store shows the error, no count and no lists", async () => {
+    const store = fakeStore([view({ name: "A" })]);
+    (store.error as unknown as Writable<Error | null>).set(new Error("boom"));
+    render(ViewSidebar, { viewStore: store });
+    await tick();
+    expect(screen.getByText("Saved views are unavailable: boom")).toBeTruthy();
+    expect(screen.queryByText(/\/50$/)).toBeNull();
     expect(screen.queryByText("A")).toBeNull();
   });
 });

@@ -336,6 +336,7 @@ export function initViewStore(
   }
 
   return {
+    gridId,
     savedViews,
     recentViews,
     savedGroups,
