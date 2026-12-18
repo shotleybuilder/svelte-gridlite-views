@@ -16,8 +16,8 @@ The three components are light-only. `SaveViewModal` and `ViewSelector` are styl
 
 ## Todo
 
-- ⬜ Build: the token scan tests (T1–T4), with the red recorded on today's sources. Files: `src/tests/theme.test.ts`.
-- ⬜ Build: `SaveViewModal` on scoped CSS and tokens (Design 1–2). Its part of T1/T2 green; the component tests green.
+- ✅ Build: the token scan tests (T1–T4), with the red recorded on today's sources. Files: `src/tests/theme.test.ts`. (Committed with todo 4, once all three components pass: the pre-commit hook runs the tests, so red tests can't land.)
+- ✅ Build: `SaveViewModal` on scoped CSS and tokens (Design 1–2). Its part of T1/T2 green; the component tests green.
 - ⬜ Build: `ViewSelector` on scoped CSS and tokens (Design 1, 3), plus the line-242 test selector. Its part of T1/T2 green.
 - ⬜ Build: `ViewSidebar`'s style block, with every colour on a token behind its alias (Design 1). T2 and T4 green.
 - ⬜ Build: the demo dark toggle, the docs and the CHANGELOG (Design 4).
@@ -56,6 +56,15 @@ The three components are light-only. `SaveViewModal` and `ViewSelector` are styl
 
 - ✅ kit#43 (the `--gl-*` names), closed 2026-12-10
 - ✅ #12 (the components' markup this restyles)
+
+## Red before the fix (todo 1, 2026-12-18)
+
+On today's sources, 29 of 35 cases fail, each for its stated reason:
+- **T1:** `SaveViewModal` and `ViewSelector` fail on their Tailwind classes. `ViewSidebar` is green: it has no utilities, and the regex doesn't match its own names (`group-header`, `view-item`…).
+- **T2:** `ViewSidebar` fails on its bare colours (the delete and confirm hovers, the shadows' siblings). `SaveViewModal` and `ViewSelector` are green only because they have no colour literals yet; the case guards their new CSS.
+- **T3:** green by design; it guards typos in `--gl-*` names.
+- **T3b:** fails, because no component reads `--gl-bg` yet.
+- **T4:** all 25 aliases fail, with no `--gl-*` fallback behind them.
 
 ## Parking list
 

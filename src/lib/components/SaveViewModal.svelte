@@ -127,26 +127,26 @@
 <svelte:window on:keydown={handleKeydown} on:mousedown={handleMousedown} />
 
 {#if open}
-	<div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+	<div class="svm-backdrop">
 		<div
 			bind:this={panel}
-			class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4"
+			class="svm-panel"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby={ids.title}
 			tabindex="-1"
 		>
 			<!-- Header -->
-			<div class="px-6 py-4 border-b border-gray-200">
-				<h2 id={ids.title} class="text-xl font-semibold text-gray-900">Save View</h2>
+			<div class="svm-header">
+				<h2 id={ids.title} class="svm-title">Save View</h2>
 			</div>
 
 			<!-- Body -->
-			<div class="px-6 py-4 space-y-4">
+			<div class="svm-body">
 				<!-- Name Input -->
-				<div>
-					<label for={ids.name} class="block text-sm font-medium text-gray-700 mb-1">
-						Name <span class="text-red-500">*</span>
+				<div class="svm-field">
+					<label for={ids.name} class="svm-label">
+						Name <span class="svm-required">*</span>
 					</label>
 					<input
 						id={ids.name}
@@ -154,41 +154,34 @@
 						bind:value={name}
 						placeholder="e.g., High-value HSE cases 2024"
 						maxlength="100"
-						class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-						class:border-red-500={error && !name.trim()}
+						class="svm-input"
+						class:svm-invalid={error && !name.trim()}
 						use:focusOnMount
 					/>
-					<p class="text-xs text-gray-500 mt-1">{name.length}/100 characters</p>
+					<p class="svm-hint">{name.length}/100 characters</p>
 				</div>
 
 				<!-- Description Input -->
-				<div>
-					<label for={ids.description} class="block text-sm font-medium text-gray-700 mb-1">
-						Description (optional)
-					</label>
+				<div class="svm-field">
+					<label for={ids.description} class="svm-label"> Description (optional) </label>
 					<textarea
 						id={ids.description}
 						bind:value={description}
 						placeholder="Brief description of this view..."
 						maxlength="500"
 						rows="3"
-						class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+						class="svm-input svm-textarea"
 					></textarea>
-					<p class="text-xs text-gray-500 mt-1">{description.length}/500 characters</p>
+					<p class="svm-hint">{description.length}/500 characters</p>
 				</div>
 
 				<!-- What's being saved -->
-				<div class="bg-gray-50 rounded-md p-4 space-y-2">
-					<p class="text-sm font-medium text-gray-700">This view includes:</p>
-					<ul class="text-sm text-gray-600 space-y-1">
+				<div class="svm-summary">
+					<p class="svm-summary-title">This view includes:</p>
+					<ul class="svm-summary-list">
 						{#if filterCount > 0}
-							<li class="flex items-center gap-2">
-								<svg
-									class="w-4 h-4 text-green-600"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-								>
+							<li class="svm-summary-item">
+								<svg class="svm-tick" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path
 										stroke-linecap="round"
 										stroke-linejoin="round"
@@ -200,13 +193,8 @@
 							</li>
 						{/if}
 						{#if hasSorting}
-							<li class="flex items-center gap-2">
-								<svg
-									class="w-4 h-4 text-green-600"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-								>
+							<li class="svm-summary-item">
+								<svg class="svm-tick" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path
 										stroke-linecap="round"
 										stroke-linejoin="round"
@@ -218,13 +206,8 @@
 							</li>
 						{/if}
 						{#if columnCount > 0}
-							<li class="flex items-center gap-2">
-								<svg
-									class="w-4 h-4 text-green-600"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-								>
+							<li class="svm-summary-item">
+								<svg class="svm-tick" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path
 										stroke-linecap="round"
 										stroke-linejoin="round"
@@ -235,13 +218,8 @@
 								{columnCount} visible {columnCount === 1 ? 'column' : 'columns'}
 							</li>
 						{/if}
-						<li class="flex items-center gap-2">
-							<svg
-								class="w-4 h-4 text-green-600"
-								fill="none"
-								stroke="currentColor"
-								viewBox="0 0 24 24"
-							>
+						<li class="svm-summary-item">
+							<svg class="svm-tick" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 								<path
 									stroke-linecap="round"
 									stroke-linejoin="round"
@@ -256,36 +234,31 @@
 
 				<!-- Error Message -->
 				{#if $storeError}
-					<div class="bg-red-50 border border-red-200 rounded-md p-3" role="alert">
-						<p class="text-sm text-red-800">Saved views are unavailable: {$storeError.message}</p>
+					<div class="svm-error" role="alert">
+						<p class="svm-error-text">Saved views are unavailable: {$storeError.message}</p>
 					</div>
 				{:else if error}
-					<div class="bg-red-50 border border-red-200 rounded-md p-3">
-						<p class="text-sm text-red-800" role="alert">{error}</p>
+					<div class="svm-error">
+						<p class="svm-error-text" role="alert">{error}</p>
 					</div>
 				{/if}
 			</div>
 
 			<!-- Footer -->
-			<div class="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
-				<button
-					type="button"
-					on:click={handleCancel}
-					disabled={saving}
-					class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
-				>
+			<div class="svm-footer">
+				<button type="button" on:click={handleCancel} disabled={saving} class="svm-btn">
 					Cancel
 				</button>
 				<button
 					type="button"
 					on:click={handleSave}
 					disabled={saving || !name.trim() || !!$storeError}
-					class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+					class="svm-btn svm-btn-primary"
 				>
 					{#if saving}
-						<svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+						<svg class="svm-icon svm-spin" fill="none" viewBox="0 0 24 24">
 							<circle
-								class="opacity-25"
+								class="svm-spin-track"
 								cx="12"
 								cy="12"
 								r="10"
@@ -293,14 +266,14 @@
 								stroke-width="4"
 							/>
 							<path
-								class="opacity-75"
+								class="svm-spin-head"
 								fill="currentColor"
 								d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
 							/>
 						</svg>
 						Saving...
 					{:else}
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<svg class="svm-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path
 								stroke-linecap="round"
 								stroke-linejoin="round"
@@ -314,18 +287,245 @@
 			</div>
 
 			<!-- Keyboard shortcuts hint -->
-			<div class="px-6 pb-3">
-				<p class="text-xs text-gray-500">
-					Tip: Press <kbd class="px-1 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs"
-						>Esc</kbd
-					>
+			<div class="svm-tip">
+				<p class="svm-tip-text">
+					Tip: Press <kbd class="svm-kbd">Esc</kbd>
 					to cancel,
-					<kbd class="px-1 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs">Ctrl</kbd>
+					<kbd class="svm-kbd">Ctrl</kbd>
 					+
-					<kbd class="px-1 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs">Enter</kbd>
+					<kbd class="svm-kbd">Enter</kbd>
 					to save
 				</p>
 			</div>
 		</div>
 	</div>
 {/if}
+
+<style>
+	/* Colours read svelte-gridlite-kit's --gl-* tokens (#5); the fallbacks
+	   are the 0.2 look, so a light app that sets none sees no change. */
+	.svm-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: rgb(0 0 0 / 0.5);
+	}
+
+	.svm-panel {
+		width: 100%;
+		max-width: 28rem;
+		margin: 0 1rem;
+		background: var(--gl-bg, #ffffff);
+		color: var(--gl-text, #111827);
+		border-radius: 0.5rem;
+		box-shadow:
+			0 20px 25px -5px rgb(0 0 0 / 0.1),
+			0 8px 10px -6px rgb(0 0 0 / 0.1);
+		font-size: 0.875rem;
+		line-height: 1.25rem;
+	}
+
+	.svm-panel:focus {
+		outline: none;
+	}
+
+	.svm-header {
+		padding: 1rem 1.5rem;
+		border-bottom: 1px solid var(--gl-border, #e5e7eb);
+	}
+
+	.svm-title {
+		margin: 0;
+		font-size: 1.25rem;
+		line-height: 1.75rem;
+		font-weight: 600;
+		color: var(--gl-text, #111827);
+	}
+
+	.svm-body {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		padding: 1rem 1.5rem;
+	}
+
+	.svm-label {
+		display: block;
+		margin-bottom: 0.25rem;
+		font-weight: 500;
+		color: var(--gl-text-secondary, #374151);
+	}
+
+	.svm-required {
+		color: var(--gl-danger, #ef4444);
+	}
+
+	.svm-input {
+		box-sizing: border-box;
+		width: 100%;
+		padding: 0.5rem 0.75rem;
+		font: inherit;
+		color: var(--gl-text, #111827);
+		background: var(--gl-bg, #ffffff);
+		border: 1px solid var(--gl-border-strong, #d1d5db);
+		border-radius: 0.375rem;
+	}
+
+	.svm-input::placeholder {
+		color: var(--gl-text-subtle, #9ca3af);
+	}
+
+	.svm-textarea {
+		resize: none;
+	}
+
+	.svm-input.svm-invalid {
+		border-color: var(--gl-danger, #ef4444);
+	}
+
+	.svm-input:focus,
+	.svm-btn:focus-visible {
+		outline: none;
+		box-shadow: 0 0 0 2px var(--gl-accent, #6366f1);
+	}
+
+	.svm-hint {
+		margin: 0.25rem 0 0;
+		font-size: 0.75rem;
+		line-height: 1rem;
+		color: var(--gl-text-muted, #6b7280);
+	}
+
+	.svm-summary {
+		padding: 1rem;
+		background: var(--gl-bg-subtle, #f9fafb);
+		border-radius: 0.375rem;
+	}
+
+	.svm-summary-title {
+		margin: 0 0 0.5rem;
+		font-weight: 500;
+		color: var(--gl-text-secondary, #374151);
+	}
+
+	.svm-summary-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		color: var(--gl-text-secondary, #4b5563);
+	}
+
+	.svm-summary-item {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.svm-icon,
+	.svm-tick {
+		flex-shrink: 0;
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.svm-tick {
+		color: var(--gl-success, #16a34a);
+	}
+
+	.svm-error {
+		padding: 0.75rem;
+		background: var(--gl-danger-soft, #fef2f2);
+		border: 1px solid var(--gl-danger-border, #fecaca);
+		border-radius: 0.375rem;
+	}
+
+	.svm-error-text {
+		margin: 0;
+		color: var(--gl-danger, #991b1b);
+	}
+
+	.svm-footer {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.75rem;
+		padding: 1rem 1.5rem;
+		border-top: 1px solid var(--gl-border, #e5e7eb);
+	}
+
+	.svm-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 1rem;
+		font: inherit;
+		font-weight: 500;
+		color: var(--gl-text-secondary, #374151);
+		background: var(--gl-bg, #ffffff);
+		border: 1px solid var(--gl-border-strong, #d1d5db);
+		border-radius: 0.375rem;
+		cursor: pointer;
+	}
+
+	.svm-btn:hover:not(:disabled) {
+		background: var(--gl-bg-subtle, #f9fafb);
+	}
+
+	.svm-btn:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.svm-btn-primary {
+		color: var(--gl-on-accent, #ffffff);
+		background: var(--gl-accent, #4f46e5);
+		border-color: transparent;
+	}
+
+	.svm-btn-primary:hover:not(:disabled) {
+		background: var(--gl-accent-hover, #4338ca);
+	}
+
+	.svm-spin {
+		animation: svm-spin 1s linear infinite;
+	}
+
+	.svm-spin-track {
+		opacity: 0.25;
+	}
+
+	.svm-spin-head {
+		opacity: 0.75;
+	}
+
+	@keyframes svm-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	.svm-tip {
+		padding: 0 1.5rem 0.75rem;
+	}
+
+	.svm-tip-text {
+		margin: 0;
+		font-size: 0.75rem;
+		line-height: 1rem;
+		color: var(--gl-text-muted, #6b7280);
+	}
+
+	.svm-kbd {
+		padding: 0.125rem 0.25rem;
+		font-family: inherit;
+		font-size: 0.75rem;
+		background: var(--gl-bg-muted, #f3f4f6);
+		border: 1px solid var(--gl-border-strong, #d1d5db);
+		border-radius: 0.25rem;
+	}
+</style>
