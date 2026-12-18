@@ -150,6 +150,10 @@ export interface ViewActions {
   }>;
   setDefaultView(id: string): Promise<void>;
   loadDefaultView(): Promise<SavedView | undefined>;
+  /**
+   * Resolves once migrations have run and the live queries have started.
+   * Rejects with the error if initialization failed; `ready` then stays false.
+   */
   waitForReady(): Promise<void>;
 }
 

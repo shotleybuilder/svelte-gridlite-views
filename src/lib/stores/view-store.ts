@@ -104,6 +104,10 @@ export function initViewStore(
 
   // ─── Initialization ───────────────────────────────────────────
 
+  // A failed init leaves `ready` false and makes waitForReady() reject with
+  // the error (#8). The promise itself never rejects, so an app that never
+  // calls waitForReady() gets no unhandled rejection.
+  let initError: unknown = null;
   const initPromise = (async () => {
     try {
       await runViewMigrations(db);
@@ -111,8 +115,8 @@ export function initViewStore(
       ready.set(true);
       console.log("[svelte-gridlite-views] Store ready for grid:", gridId);
     } catch (err) {
+      initError = err;
       console.error("[svelte-gridlite-views] Initialization failed:", err);
-      ready.set(true); // Still mark ready so UI doesn't hang
     }
   })();
 
@@ -203,15 +207,8 @@ export function initViewStore(
     },
 
     async waitForReady(): Promise<void> {
-      if (get(ready)) return;
-      return new Promise((resolve) => {
-        const unsubscribe = ready.subscribe((isReady) => {
-          if (isReady) {
-            unsubscribe();
-            resolve();
-          }
-        });
-      });
+      await initPromise;
+      if (initError) throw initError;
     },
   };
 

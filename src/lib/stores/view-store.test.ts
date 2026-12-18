@@ -92,4 +92,16 @@ describe("initViewStore", () => {
     );
     await store.destroy();
   });
+
+  // #8 (S1 Decision 2): a failed init used to set ready over empty stores.
+  it("rejects waitForReady and stays not ready when init fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    // A views table without grid_id: the grid_id index can't be built.
+    await db.exec(`CREATE TABLE _gridlite_views (id TEXT PRIMARY KEY, name TEXT)`);
+    const store = initViewStore(db, "g");
+    await expect(store.actions.waitForReady()).rejects.toThrow(/grid_id/);
+    expect(get(store.ready)).toBe(false);
+    expect(error).toHaveBeenCalled();
+    await store.destroy();
+  });
 });
