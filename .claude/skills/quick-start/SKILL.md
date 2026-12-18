@@ -1,6 +1,6 @@
 ---
 name: gridlite-views-quick-start
-description: "Minimal setup for svelte-gridlite-views: install, PGLite init, initViewStore, ViewSelector + SaveViewModal usage, SvelteKit config. Use when integrating saved views into a project."
+description: "Minimal setup for svelte-gridlite-views: install, choosing a storage (localStorage or PGLite), initViewStore, ViewSelector + SaveViewModal usage, SvelteKit config. Use when integrating saved views into a project."
 user-invocable: true
 ---
 
@@ -9,19 +9,28 @@ user-invocable: true
 ## Install
 
 ```bash
-pnpm add @shotleybuilder/svelte-gridlite-views @electric-sql/pglite
+pnpm add @shotleybuilder/svelte-gridlite-views
+pnpm add @electric-sql/pglite   # only if views live in PGLite
 ```
+
+## Choose a storage
+
+| Storage | Use when |
+|---|---|
+| `localStorageViewStorage()` | The grid isn't on PGLite (for example svelte-gridlite-kit's HTTP adapter), or you just want views in the browser |
+| `pgliteViewStorage(db)` | The grid already runs on PGLite: views share its database and its live queries |
+| Your own `ViewStorage` | Views should live elsewhere, such as your server (see the Store API and Recipes skills) |
 
 ## SvelteKit Config
 
-Disable SSR for pages using PGLite:
+Disable SSR for pages using the view store (it throws on the server; PGLite also needs browser APIs):
 
 ```typescript
 // src/routes/+layout.ts (or +page.ts)
 export const ssr = false;
 ```
 
-Add to `vite.config.ts`:
+With PGLite, add to `vite.config.ts`:
 
 ```typescript
 export default defineConfig({
@@ -36,10 +45,9 @@ export default defineConfig({
 ```svelte
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { PGlite } from '@electric-sql/pglite';
-  import { live } from '@electric-sql/pglite/live';
   import {
     initViewStore,
+    localStorageViewStorage,
     ViewSelector,
     SaveViewModal
   } from '@shotleybuilder/svelte-gridlite-views';
@@ -51,11 +59,8 @@ export default defineConfig({
   let capturedConfig: ViewConfig | null = null;
 
   onMount(async () => {
-    // 1. Create or reuse a PGLite instance with live extension
-    const db = await PGlite.create({ extensions: { live } });
-
-    // 2. Initialize the view store for this grid
-    viewStore = initViewStore(db, 'my-grid-id');
+    // 1–2. Initialize the view store for this grid, over a storage
+    viewStore = initViewStore(localStorageViewStorage(), 'my-grid-id');
     await viewStore.actions.waitForReady();
     ready = true;
   });
@@ -112,17 +117,22 @@ export default defineConfig({
   // The PGLite instance from svelte-gridlite-kit is reused —
   // no second database, no second persistence layer.
   import { GridLite } from '@shotleybuilder/svelte-gridlite-kit';
-  import { initViewStore, ViewSelector } from '@shotleybuilder/svelte-gridlite-views';
+  import {
+    initViewStore,
+    pgliteViewStorage,
+    ViewSelector
+  } from '@shotleybuilder/svelte-gridlite-views';
 
-  // Both libraries share the same db instance
-  viewStore = initViewStore(db, 'my-grid-id');
+  // Both libraries share the same db instance (created with the live extension)
+  viewStore = initViewStore(pgliteViewStorage(db), 'my-grid-id');
 </script>
 ```
 
 ## Common Mistakes
 
-1. **Forgetting `ssr = false`** — PGLite needs browser APIs (WASM, IndexedDB)
-2. **Missing `optimizeDeps.exclude`** — Vite tries to pre-bundle PGLite and fails
-3. **Not waiting for `waitForReady()`** — Views aren't loaded until migrations complete
-4. **Forgetting the `live` extension** — initViewStore requires `PGliteWithLive`
-5. **Not calling `destroy()`** — Live query subscriptions leak if not cleaned up
+1. **Forgetting `ssr = false`** — the store needs the browser; PGLite needs WASM and IndexedDB
+2. **Missing `optimizeDeps.exclude`** (PGLite) — Vite tries to pre-bundle PGLite and fails
+3. **Not waiting for `waitForReady()`** — views aren't loaded until the storage's init (for PGLite, the migrations) and the first load are done
+4. **Forgetting the `live` extension** (PGLite) — `pgliteViewStorage` requires `PGliteWithLive`
+5. **Not calling `destroy()`** — the storage's watch (live queries, the storage listener) leaks if not cleaned up
+6. **Passing `db` straight to `initViewStore`** — still works in 0.3.x with a deprecation warning; pass `pgliteViewStorage(db)`

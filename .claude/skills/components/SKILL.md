@@ -228,7 +228,7 @@ interface ViewGroup {
 - **Search**: Filter views by name and description
 - **Pinned views**: Pin frequently used views to the top (persisted to localStorage)
 - **Collapsible groups**: Organize views into named groups with counts
-- **Persisted groups**: Groups stored in PGLite, auto-synced via live queries
+- **Persisted groups**: Groups kept by the store's `ViewStorage` (PGLite, localStorage or your own), refreshed after each change
 - **Group CRUD**: Create, rename, and delete groups inline in the sidebar
 - **Drag-and-drop**: Drag views between groups (native HTML5 API, no deps)
 - **Inline rename**: Click pencil icon, Enter to confirm, Escape to cancel. A name the store refuses keeps the input open with its message
@@ -243,7 +243,7 @@ interface ViewGroup {
 
 ### Group Management
 
-Groups are persisted in PGLite via `savedGroups` store and `groupActions` on the ViewStoreBundle. The sidebar provides inline UI for all group operations:
+Groups are persisted by the store's storage via `savedGroups` store and `groupActions` on the ViewStoreBundle. The sidebar provides inline UI for all group operations:
 
 - **Create group**: "+" button in sidebar header opens an inline input row
 - **Collapse**: the group name is a button with `aria-expanded`

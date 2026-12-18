@@ -1,6 +1,6 @@
 /**
  * @package @shotleybuilder/svelte-gridlite-views
- * @description Save and restore table view configurations with PGLite persistence
+ * @description Save and restore table view configurations, over PGLite, localStorage or your own storage
  * @author Jason (Shotley Builder)
  * @license MIT
  */
@@ -13,23 +13,20 @@ export { default as ViewSidebar } from "./components/ViewSidebar.svelte";
 // Store Factory
 export { initViewStore } from "./stores/view-store.js";
 
-// Database
+// Storage
+export { pgliteViewStorage } from "./storage/pglite.js";
+export { localStorageViewStorage } from "./storage/local.js";
+export { moveViews } from "./storage/move.js";
+export type { MoveResult } from "./storage/move.js";
+export type {
+  ViewStorage,
+  ViewUpdates,
+  GroupRecord,
+  ColumnStateEntry,
+} from "./storage/types.js";
+
+// PGLite migrations (pgliteViewStorage's init runs them too)
 export { runViewMigrations } from "./db/migrations.js";
-export {
-  saveView,
-  loadView,
-  loadViews,
-  deleteView,
-  loadDefaultView,
-  setDefaultView,
-} from "./db/views.js";
-export {
-  createGroup,
-  renameGroup,
-  deleteGroup,
-  reorderGroups,
-  moveViewToGroup,
-} from "./db/groups.js";
 
 // Types
 export type {
@@ -43,9 +40,7 @@ export type {
   SortConfig,
   GroupConfig,
   AggregationConfig,
-  ViewRow,
   ViewGroup,
-  ViewGroupRow,
   ViewGroupInput,
   GroupActions,
 } from "./types.js";

@@ -1,5 +1,7 @@
 # svelte-gridlite-views - Architecture Plan
 
+> **Superseded in part (0.3.0, #6):** the store no longer requires PGLite. It runs over a `ViewStorage` (`src/lib/storage/types.ts`), with `pgliteViewStorage` and `localStorageViewStorage` built in, and the raw db functions are no longer exported. This plan records the original PGLite-only design; see the README and the Store API skill for the current one.
+
 ## Origin
 
 Fork from `svelte-table-views-tanstack` (v0.1.7) to build a purpose-built view persistence library for PGLite as the storage engine. Designed as the companion library to `@shotleybuilder/svelte-gridlite-kit`.

@@ -1,6 +1,6 @@
 ---
 name: gridlite-views-recipes
-description: "Common integration patterns: svelte-gridlite-kit integration, multiple grids, default view auto-load, group management, migration from svelte-table-views-tanstack, low-level SQL access."
+description: "Common integration patterns: svelte-gridlite-kit integration, multiple grids, default view auto-load, group management, leaving PGLite with moveViews, writing your own ViewStorage, migration from svelte-table-views-tanstack."
 user-invocable: true
 ---
 
@@ -8,15 +8,20 @@ user-invocable: true
 
 ## Integration with svelte-gridlite-kit
 
-Both libraries share a single PGLite instance. Map GridLite's `onStateChange` to a ViewConfig for saving:
+On PGLite, both libraries share a single instance (`pgliteViewStorage(db)`); on another adapter, use another storage. Map GridLite's `onStateChange` to a ViewConfig for saving:
 
 ```svelte
 <script lang="ts">
   import { GridLite } from '@shotleybuilder/svelte-gridlite-kit';
-  import { initViewStore, ViewSelector, SaveViewModal } from '@shotleybuilder/svelte-gridlite-views';
+  import {
+    initViewStore,
+    pgliteViewStorage,
+    ViewSelector,
+    SaveViewModal
+  } from '@shotleybuilder/svelte-gridlite-views';
   import type { ViewConfig, SavedView } from '@shotleybuilder/svelte-gridlite-views';
 
-  let viewStore = initViewStore(db, 'employees-grid');
+  let viewStore = initViewStore(pgliteViewStorage(db), 'employees-grid');
   let showSaveModal = false;
   let capturedConfig: ViewConfig | null = null;
 
@@ -60,8 +65,9 @@ Both libraries share a single PGLite instance. Map GridLite's `onStateChange` to
 Each grid gets its own store scoped by `gridId`:
 
 ```typescript
-const employeeViews = initViewStore(db, 'employees');
-const productViews = initViewStore(db, 'products');
+const storage = pgliteViewStorage(db); // or localStorageViewStorage(); one can serve many grids
+const employeeViews = initViewStore(storage, 'employees');
+const productViews = initViewStore(storage, 'products');
 
 // Views are completely independent — no cross-contamination
 // Each has its own savedViews, activeViewId, etc.
@@ -80,8 +86,7 @@ onDestroy(() => {
 
 ```typescript
 onMount(async () => {
-  const db = await PGlite.create({ extensions: { live } });
-  viewStore = initViewStore(db, 'my-grid');
+  viewStore = initViewStore(localStorageViewStorage(), 'my-grid');
   await viewStore.actions.waitForReady();
 
   // Auto-load default view if one exists
@@ -95,7 +100,7 @@ onMount(async () => {
 
 ## Persistent Database (IndexedDB)
 
-Views survive page refreshes when using a persistent PGLite instance:
+With `pgliteViewStorage`, views survive page refreshes only when the PGLite instance is persistent (`localStorageViewStorage` always persists):
 
 ```typescript
 // Ephemeral (in-memory, views lost on refresh)
@@ -107,13 +112,13 @@ const db = await PGlite.create('idb://my-app', { extensions: { live } });
 
 ## Migration from svelte-table-views-tanstack
 
-Read existing views from localStorage and insert into PGLite:
+Read existing views from the old library's localStorage key and save them through a new store (over any storage):
 
 ```typescript
-import { initViewStore } from '@shotleybuilder/svelte-gridlite-views';
+import { initViewStore, localStorageViewStorage } from '@shotleybuilder/svelte-gridlite-views';
 
-async function migrateViews(db: PGliteWithLive, gridId: string) {
-  const store = initViewStore(db, gridId);
+async function migrateViews(gridId: string) {
+  const store = initViewStore(localStorageViewStorage(), gridId);
   await store.actions.waitForReady();
 
   // Read old views from localStorage
@@ -161,7 +166,7 @@ async function migrateViews(db: PGliteWithLive, gridId: string) {
 Create and manage view groups programmatically:
 
 ```typescript
-const viewStore = initViewStore(db, 'my-grid');
+const viewStore = initViewStore(localStorageViewStorage(), 'my-grid');
 await viewStore.actions.waitForReady();
 
 // Create groups
@@ -187,7 +192,7 @@ await viewStore.groupActions.reorderGroups([notices.id, safety.id]);
 
 ```typescript
 onMount(async () => {
-  viewStore = initViewStore(db, 'my-grid');
+  viewStore = initViewStore(localStorageViewStorage(), 'my-grid');
   await viewStore.actions.waitForReady();
 
   // Seed groups if none exist
@@ -211,19 +216,69 @@ onMount(async () => {
 />
 ```
 
-## Low-Level SQL Access
+## Leaving PGLite: `moveViews`
 
-For advanced use cases, use the database functions directly:
+An app moving its grids off PGLite (for example to svelte-gridlite-kit's HTTP adapter) can copy its users' saved views into the new storage once:
 
 ```typescript
-import { saveView, loadViews, deleteView } from '@shotleybuilder/svelte-gridlite-views';
+import {
+  moveViews,
+  pgliteViewStorage,
+  localStorageViewStorage
+} from '@shotleybuilder/svelte-gridlite-views';
 
-// Direct SQL operations
-const views = await loadViews(db, 'my-grid');
-await deleteView(db, 'my-grid', viewId);
+const from = pgliteViewStorage(db);      // the old IndexedDB-backed PGLite
+await from.init?.();                     // runs the migrations if the tables are older
+const to = localStorageViewStorage();
+await to.init?.();
+
+const result = await moveViews(from, to, ['browse', 'glossary']);
+// result.grids.browse = {
+//   groups: { copied, merged, skipped },
+//   views:  { copied, renamed, skipped },
+//   errors: []           // e.g. ['View limit reached (50 views per grid)']
+// }
 ```
 
-Note: direct SQL calls trigger the live queries like any write, but skip the store's validation (name trimming and lengths). Prefer `viewStore.actions`.
+- Ids, group links, usage counts and timestamps are kept. The view made default gets the move's time as its `updatedAt`.
+- **Safe to re-run:** ids already in `to` are skipped, so run it on every start until you drop the old database.
+- **Name clashes:** a group whose name `to` already has is merged into that group. A view whose name `to` already has (including views stored before 0.3 that share a name) is saved as `Name (2)`, `Name (3)`…
+- **The default** is copied only if `to` has none for that grid.
+- **A refusal** (a limit) is recorded in that grid's `errors`, and stops the rest of that grid. The other grids go on.
+- **Column state** is copied when both storages keep it. `pgliteViewStorage` doesn't: a PGLite grid's column state stays with svelte-gridlite-kit's adapter.
+- **`from` is never changed.** Delete the old data yourself when you're ready.
+
+## Your Own Storage
+
+To keep views elsewhere, such as on your server, implement `ViewStorage` (full interface in the Store API skill):
+
+```typescript
+import type { ViewStorage } from '@shotleybuilder/svelte-gridlite-views';
+
+const serverStorage: ViewStorage = {
+  loadViews: (gridId) => api.get(`/views/${gridId}`),
+  insertView: (gridId, view) => api.post(`/views/${gridId}`, view),
+  // …every required method
+};
+
+const viewStore = initViewStore(serverStorage, 'my-grid');
+```
+
+Rules your storage must keep:
+
+- **Grid scope:** every method acts only on its `gridId`.
+- **The limits and names, atomically:** 50 views and 20 groups per grid, and unique view and group names. Use the Store API skill's messages, which the components show to users.
+- **Not found:** `updateView`, `setDefaultView`, `renameGroup`, `updateGroupIcon` and `moveViewToGroup` throw on an unknown id. `touchView`, `deleteView` and `deleteGroup` do nothing.
+- **Store records as given:** ids and timestamps come from the caller. `insertView` stores `isDefault` as false, and `insertGroup` assigns the next `sortOrder`.
+- **`deleteGroup`** ungroups its views. **`deleteView`** removes the view's column state and, if it was the default, leaves none.
+- **Optional:**
+  - `init` (setup, awaited once);
+  - `watch` (call `onChange` when another writer changes the grid);
+  - `loadColumnState`/`saveColumnState`.
+
+The store refreshes from the storage after every write, so `watch` only matters for changes made elsewhere.
+
+**localStorage and several tabs:** `localStorageViewStorage` keeps each grid in one document. A write in one tab shows in the others through the `storage` event. Two tabs writing the same grid at the same moment: the last write wins.
 
 ## Cleanup Pattern
 
@@ -234,12 +289,12 @@ Note: direct SQL calls trigger the live queries like any write, but skip the sto
   let viewStore: ViewStoreBundle | null = null;
 
   onMount(async () => {
-    viewStore = initViewStore(db, 'my-grid');
+    viewStore = initViewStore(pgliteViewStorage(db), 'my-grid');
     await viewStore.actions.waitForReady();
   });
 
   onDestroy(() => {
-    viewStore?.destroy(); // Unsubscribes live queries
+    viewStore?.destroy(); // Stops the storage's watch (live queries, the storage listener)
   });
 </script>
 ```

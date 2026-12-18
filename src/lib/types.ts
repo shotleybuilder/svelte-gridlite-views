@@ -1,8 +1,9 @@
 /**
- * Saved View Types for PGLite-backed Table Configuration Persistence
+ * Saved View Types
  *
  * Enables users to save table configurations (filters, sort, columns, etc.)
- * as named "views" scoped to a specific grid, stored in PGLite.
+ * as named "views" scoped to a specific grid, kept by a ViewStorage
+ * (PGLite, localStorage or the app's own; see storage/types.ts).
  */
 
 import type { Readable, Writable } from "svelte/store";
@@ -65,10 +66,6 @@ export interface SavedView {
 
 export type SavedViewInput = Pick<SavedView, "name" | "config"> &
   Partial<Pick<SavedView, "description" | "originalQuery">>;
-
-// Row types (ViewRow, ViewGroupRow) live in db/rows.ts; re-exported here
-// until 0.3.0 drops them from the public API.
-export type { ViewRow, ViewGroupRow } from "./db/rows.js";
 
 // ─── View Group ───────────────────────────────────────────────────
 

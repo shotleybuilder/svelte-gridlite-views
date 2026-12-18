@@ -4,7 +4,7 @@ This file provides guidance to Claude Code when working with this repository.
 
 ## Project Overview
 
-**svelte-gridlite-views** is a Svelte 5 library for saving and restoring table view configurations (filters, sorting, columns) with PGLite persistence. It is the companion library to `@shotleybuilder/svelte-gridlite-kit`.
+**svelte-gridlite-views** is a Svelte 5 library for saving and restoring table view configurations (filters, sorting, columns), kept by a `ViewStorage`: PGLite, localStorage or the app's own. It is the companion library to `@shotleybuilder/svelte-gridlite-kit`.
 
 This is a **SvelteKit package library**, not a standalone app. The package is published to npm and consumed by other Svelte applications.
 
@@ -30,7 +30,8 @@ CI (`.github/workflows/ci.yml`) runs install `--frozen-lockfile`, check, test:ru
 ## Testing
 
 - Vitest, two projects in `vite.config.ts` (as in svelte-gridlite-kit):
-  - **unit** (Node): `src/lib/**/*.test.ts` against an in-memory PGLite (`src/tests/helpers.ts`: `memoryDb`, `config`, `eventually` for live-query updates). PGLite takes seconds to start, so the timeouts are 30 s. `initViewStore` needs `window`: create the db first, then `vi.stubGlobal("window", {})` (with a window present PGLite takes its browser path).
+  - **unit** (Node): `src/lib/**/*.test.ts` and `src/tests/*.test.ts`, against an in-memory PGLite or a fake `localStorage` (`src/tests/helpers.ts`: `memoryDb`, `config`, `eventually` for live-query updates, `fakeLocalStorage`). PGLite takes seconds to start, so its timeouts are 30 s. `initViewStore` needs `window`: create the db first, then `vi.stubGlobal("window", {})` (with a window present PGLite takes its browser path).
+  - **The storage contract:** `src/tests/storage-contract.ts` holds the cases every `ViewStorage` must pass; each storage's test file runs it (PGLite, localStorage, and the reference `src/tests/memory-storage.ts`). A new storage rule goes there first.
   - **component** (jsdom): `src/**/*.svelte.test.ts`, mounting the components over a fake `ViewStoreBundle` (`src/tests/fake-store.ts`).
 - `it.fails` pins a known bug (Findings in `.claude/sessions/2026-12-18-devkit-tooling-baseline.md`): it passes while the bug exists and turns red once it's fixed; then make it `it`.
 - Lint and svelte-check run at 0 warnings (the 0.2.1 baseline's debt was cleared in #12); keep it so.
@@ -50,20 +51,21 @@ The sertantai fleet's process (sertantai-hub `devkit/`, plugin `sertantai`, inst
 ```
 UI Components (Svelte)
     ↕ (events/props)
-Svelte Stores (reactive layer)
-    ↕ (live query callbacks)
-PGLite Live Queries
-    ↕ (SQL)
-PGLite Tables (_gridlite_views, _gridlite_view_groups)
-    ↕ (persistence)
-IndexedDB (idb://)
+Svelte Stores (a cache per grid: refreshed after each write and on the storage's watch)
+    ↕ (ViewStorage)
+pgliteViewStorage ── SQL + live queries ── PGLite tables (_gridlite_views, _gridlite_view_groups) ── IndexedDB
+localStorageViewStorage ── one JSON document per grid (<prefix>:v1:<gridId>)
+the app's own ViewStorage (e.g. its server)
 ```
 
 ### Key Files
 
-- **`src/lib/stores/view-store.ts`** - Core: `initViewStore()` factory returning grid-scoped store bundle with reactive stores + CRUD actions + group actions
-- **`src/lib/db/views.ts`** - Raw SQL CRUD functions for _gridlite_views table
-- **`src/lib/db/groups.ts`** - Raw SQL CRUD functions for _gridlite_view_groups table
+- **`src/lib/stores/view-store.ts`** - Core: `initViewStore(storage, gridId)` factory returning grid-scoped store bundle with reactive stores + CRUD actions + group actions; also the deprecated `(db, gridId)` overload
+- **`src/lib/storage/types.ts`** - `ViewStorage`, the interface every storage implements, and the rules it must keep
+- **`src/lib/storage/rules.ts`** - The rules over an in-memory grid document, and `docStorage()`, which localStorage (and the test reference) build on
+- **`src/lib/storage/pglite.ts`**, **`local.ts`**, **`move.ts`** - `pgliteViewStorage`, `localStorageViewStorage`, `moveViews`
+- **`src/lib/db/views.ts`** - SQL for the _gridlite_views table (internal since 0.3.0; `pgliteViewStorage` calls it)
+- **`src/lib/db/groups.ts`** - SQL for the _gridlite_view_groups table (internal since 0.3.0)
 - **`src/lib/db/migrations.ts`** - Schema DDL + idempotent migration runner
 - **`src/lib/components/ViewSelector.svelte`** - Dropdown for selecting/renaming/deleting views
 - **`src/lib/components/ViewSidebar.svelte`** - Persistent sidebar panel for browsing/managing views (alternative to ViewSelector)
@@ -73,18 +75,18 @@ IndexedDB (idb://)
 
 ### Key Design Differences from svelte-table-views-tanstack
 
-1. **Prop-based stores** (not global): Each grid gets its own `ViewStoreBundle` via `initViewStore(db, gridId)`. Components receive the bundle as a `viewStore` prop.
-2. **PGLite persistence** (not TanStack DB): SQL tables with JSONB columns, live queries for reactivity.
+1. **Prop-based stores** (not global): Each grid gets its own `ViewStoreBundle` via `initViewStore(storage, gridId)`. Components receive the bundle as a `viewStore` prop.
+2. **A storage interface** (since 0.3.0): PGLite (SQL tables with JSONB columns, live queries), localStorage, or the app's own.
 3. **Grid-scoped views**: Views belong to a `grid_id`, enabling multiple grids per app.
-4. **Consumer provides PGLite instance**: The library does NOT create its own database.
+4. **Consumer provides the storage** (and, for PGLite, the instance): the library does NOT create its own database.
 
 ### Store Architecture
 
-`initViewStore(db, gridId)` returns a `ViewStoreBundle`:
+`initViewStore(storage, gridId)` returns a `ViewStoreBundle`:
 - **`gridId`** - The grid id passed to `initViewStore`
-- **`savedViews`** - Readable store of all views for this grid (live query backed)
+- **`savedViews`** - Readable store of all views for this grid (sorted by name; refreshed after writes and on the storage's watch)
 - **`recentViews`** - Readable store of recent views (last 7 days, top 5)
-- **`savedGroups`** - Readable store of all groups for this grid (live query backed, sorted by sort_order)
+- **`savedGroups`** - Readable store of all groups for this grid (sorted by sortOrder; refreshed like savedViews)
 - **`activeViewId`** - Writable store tracking selected view
 - **`activeViewModified`** - Writable store tracking unsaved changes
 - **`activeView`** - Derived store (activeViewId + savedViews)
@@ -112,20 +114,21 @@ ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable �
 
 ### Validation Rules
 
-- 50 view limit per grid, 20 group limit per grid: enforced by the db layer in one conditional statement (concurrent calls can't pass them)
+- 50 view limit per grid, 20 group limit per grid: enforced atomically by the storage (PGLite: one conditional statement; localStorage: one synchronous read-check-write)
 - 100 char max for view and group names, 500 for descriptions: enforced by the store, which also trims names
-- Unique view names per grid: the db layer, atomically (no DB constraint, since rows stored before 0.3 may share names)
-- Unique group names per grid: the DB constraint, mapped to a clear error by the store
+- Unique view names per grid: the storage, atomically (no DB constraint in PGLite, since rows stored before 0.3 may share names)
+- Unique group names per grid: the storage (PGLite: the DB constraint, mapped to a clear error by `pgliteViewStorage`)
+- The rules every storage keeps are in `src/lib/storage/types.ts` and pinned by `src/tests/storage-contract.ts`
 - Limits and messages are in `src/lib/db/limits.ts` and the Store API skill
 
 ## Peer Dependencies
 
 - `svelte: ^5.0.0`
-- `@electric-sql/pglite: >=0.5.0 <0.7.0` (the same range as svelte-gridlite-kit's pglite adapter; tests run on 0.5)
+- `@electric-sql/pglite: >=0.5.0 <0.7.0`, optional (`peerDependenciesMeta`): needed only for `pgliteViewStorage`. The same range as svelte-gridlite-kit's pglite adapter; tests run on 0.5. Nothing in `src/lib` imports PGLite at runtime (type imports only): keep it so.
 
 ## SSR Safety
 
-PGLite is browser-only (WASM). `initViewStore()` throws if called on the server. Consuming pages should use `export const ssr = false` or `{#if browser}` guards.
+`initViewStore()` throws if called on the server, and PGLite is browser-only (WASM). Consuming pages should use `export const ssr = false` or `{#if browser}` guards.
 
 ## Claude Code Skills
 
@@ -141,18 +144,19 @@ PGLite is browser-only (WASM). `initViewStore()` throws if called on the server.
 
 | Route | What it demonstrates |
 |-------|---------------------|
-| `src/routes/demo/+page.svelte` | Full integration: PGLite init, view store, ViewSelector, ViewSidebar with persisted groups, SaveViewModal, filter presets, column visibility, storage stats, default views, drag-and-drop, cleanup |
+| `src/routes/demo/+page.svelte` | Full integration: PGLite or localStorage (`?storage=local`), view store, ViewSelector, ViewSidebar with persisted groups, SaveViewModal, filter presets, column visibility, storage stats, default views, drag-and-drop, cleanup |
 
 ## Common Integration Patterns
 
-### 1. Initialize PGLite + View Store
+### 1. Initialize a Storage + View Store
 ```ts
 import { PGlite } from '@electric-sql/pglite';
 import { live } from '@electric-sql/pglite/live';
-import { initViewStore } from '@shotleybuilder/svelte-gridlite-views';
+import { initViewStore, pgliteViewStorage, localStorageViewStorage } from '@shotleybuilder/svelte-gridlite-views';
 
 const db = await PGlite.create({ extensions: { live } });
-const viewStore = initViewStore(db, 'my-grid');
+const viewStore = initViewStore(pgliteViewStorage(db), 'my-grid');
+// or, without PGLite: initViewStore(localStorageViewStorage(), 'my-grid')
 await viewStore.actions.waitForReady();
 ```
 
@@ -184,4 +188,4 @@ onDestroy(() => viewStore.destroy());
 
 ## Demo Application
 
-`src/routes/` contains a demo SvelteKit app for testing during development. NOT part of the published package. The demo creates an in-memory PGLite instance and initializes the view store on mount.
+`src/routes/` contains a demo SvelteKit app for testing during development. NOT part of the published package. The demo creates an in-memory PGLite instance (or, with `?storage=local`, uses localStorage) and initializes the view store on mount.

@@ -7,6 +7,7 @@
   - Update vs Save New split button pattern
   - Default view auto-load on mount
   - Storage stats display
+  - Either storage: PGLite in memory (default) or localStorage (?storage=local)
   - Multiple filter/sort configurations to save as views
 
   For focused integration patterns, see .claude/skills/:
@@ -18,7 +19,15 @@
 -->
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { ViewSelector, ViewSidebar, SaveViewModal, initViewStore } from '$lib/index.js';
+	import { resolve } from '$app/paths';
+	import {
+		ViewSelector,
+		ViewSidebar,
+		SaveViewModal,
+		initViewStore,
+		pgliteViewStorage,
+		localStorageViewStorage
+	} from '$lib/index.js';
 	import type { ViewConfig, SavedView, ViewStoreBundle } from '$lib/types.js';
 
 	// --- Sample Data ---
@@ -164,15 +173,22 @@
 	let showSaveModal = false;
 	let capturedConfig: ViewConfig | null = null;
 
+	// --- Storage: ?storage=local keeps views in localStorage across reloads ---
+	let storageKind: 'pglite' | 'local' = 'pglite';
+
 	onMount(async () => {
-		// Dynamic import — PGLite is browser-only WASM
-		const { PGlite } = await import('@electric-sql/pglite');
-		const { live } = await import('@electric-sql/pglite/live');
+		storageKind =
+			new URL(location.href).searchParams.get('storage') === 'local' ? 'local' : 'pglite';
 
-		const db = await PGlite.create({ extensions: { live } });
-
-		// Initialize view store scoped to 'demo-grid'
-		viewStore = initViewStore(db, 'demo-grid');
+		if (storageKind === 'local') {
+			viewStore = initViewStore(localStorageViewStorage('gridlite-views-demo'), 'demo-grid');
+		} else {
+			// Dynamic import — PGLite is browser-only WASM
+			const { PGlite } = await import('@electric-sql/pglite');
+			const { live } = await import('@electric-sql/pglite/live');
+			const db = await PGlite.create({ extensions: { live } });
+			viewStore = initViewStore(pgliteViewStorage(db), 'demo-grid');
+		}
 		await viewStore.actions.waitForReady();
 		dbReady = true;
 
@@ -365,14 +381,23 @@
 <div class="container">
 	<header>
 		<h1>Saved Views Demo</h1>
-		<p>Save and restore table configurations with PGLite persistence</p>
-		<p class="subtitle">Powered by Svelte 5 and PGLite — views persist in IndexedDB</p>
+		<p>Save and restore table configurations, over PGLite or localStorage</p>
+		<p class="subtitle">
+			Storage:
+			{#if storageKind === 'local'}
+				localStorage (views persist across reloads) ·
+				<a href={resolve('/demo')} data-sveltekit-reload>use PGLite</a>
+			{:else}
+				PGLite in memory (views reset on reload) ·
+				<a href={resolve('/demo?storage=local')} data-sveltekit-reload>use localStorage</a>
+			{/if}
+		</p>
 	</header>
 
 	<main>
 		{#if !dbReady}
 			<div class="py-12 text-center">
-				<p class="text-gray-500">Initializing PGLite database...</p>
+				<p class="text-gray-500">Initializing the view store...</p>
 			</div>
 		{:else if viewStore}
 			<div class="demo-layout">

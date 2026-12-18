@@ -1,6 +1,6 @@
 ---
 name: gridlite-views-store-api
-description: "Complete ViewStoreBundle reference: initViewStore factory, all reactive stores, all CRUD actions with types and examples. Use when you need the full API surface."
+description: "Complete ViewStoreBundle reference: initViewStore factory, the ViewStorage interface and its two storages, all reactive stores, all CRUD actions with types and examples. Use when you need the full API surface."
 user-invocable: true
 ---
 
@@ -9,32 +9,100 @@ user-invocable: true
 ## initViewStore
 
 ```typescript
-import { initViewStore } from '@shotleybuilder/svelte-gridlite-views';
+import {
+  initViewStore,
+  localStorageViewStorage,
+  pgliteViewStorage
+} from '@shotleybuilder/svelte-gridlite-views';
 
-const viewStore = initViewStore(db, 'my-grid-id');
+const viewStore = initViewStore(localStorageViewStorage(), 'my-grid-id');
+// or, with views in PGLite:
+const viewStore = initViewStore(pgliteViewStorage(db), 'my-grid-id');
 ```
 
 | Param | Type | Description |
 |---|---|---|
-| `db` | `PGliteWithLive` | PGLite instance with live extension |
+| `storage` | `ViewStorage` | Where the grid's views live: one of the two storages below, or your own |
 | `gridId` | `string` | Unique identifier for this grid |
 
 Returns a `ViewStoreBundle`, whose `gridId` is the id passed in (since 0.3.0; `ViewSidebar` uses it for its default `storageKey`). Throws if called on server (SSR).
 
-Runs migrations automatically on first call. Multiple grids get independent stores.
+Init runs the storage's `init` (for PGLite, the migrations), loads the grid's views and groups, then follows the storage's `watch`. Multiple grids get independent stores.
+
+**Deprecated:** `initViewStore(db, gridId)` with a PGLite instance still works in 0.3.x: it wraps `db` in `pgliteViewStorage` and logs a one-time warning. It is removed in 0.4.0.
+
+## ViewStorage
+
+The store runs over a `ViewStorage` (since 0.3.0). Each method is keyed by grid id, returns a promise and never reaches another grid. The caller (the store) makes ids and timestamps.
+
+```typescript
+interface ViewStorage {
+  init?(): Promise<void>;                                     // e.g. migrations; awaited once
+  watch?(gridId, onChange: () => void): Promise<() => void>;  // changes made elsewhere; resolves to unsubscribe
+
+  loadViews(gridId): Promise<SavedView[]>;                    // sorted by name
+  loadView(gridId, id): Promise<SavedView | null>;
+  insertView(gridId, view: SavedView): Promise<SavedView>;    // stored as given, except isDefault (false)
+  updateView(gridId, id, updates: ViewUpdates): Promise<void>; // name, description, config, originalQuery
+  touchView(gridId, id): Promise<void>;                       // usageCount + 1; lastUsed and updatedAt now
+  deleteView(gridId, id): Promise<void>;                      // and its column state
+  setDefaultView(gridId, id): Promise<void>;                  // the grid's only default
+  loadDefaultView(gridId): Promise<SavedView | null>;
+
+  loadGroups(gridId): Promise<ViewGroup[]>;                   // sorted by sortOrder
+  insertGroup(gridId, group: GroupRecord): Promise<ViewGroup>; // the next sortOrder
+  renameGroup(gridId, id, name): Promise<void>;
+  updateGroupIcon(gridId, id, icon: string | null): Promise<void>;
+  deleteGroup(gridId, id): Promise<void>;                     // its views become ungrouped
+  reorderGroups(gridId, orderedIds: string[]): Promise<void>; // sortOrder = index; unknown ids ignored
+  moveViewToGroup(gridId, viewId, groupId: string | null): Promise<void>;
+
+  loadColumnState?(gridId, viewId?): Promise<ColumnStateEntry[]>;  // [] when none
+  saveColumnState?(gridId, columns: ColumnStateEntry[], viewId?): Promise<void>;
+}
+```
+
+`ColumnStateEntry` is `{ name, visible, width, position, label }`, the same shape as svelte-gridlite-kit's.
+
+**What a storage must enforce, atomically** (so concurrent calls can't pass a limit), with these messages:
+
+| Method | Refuses with |
+|---|---|
+| `insertView` | `View limit reached (50 views per grid)`, `A view named "<name>" already exists`, `Group not found in this grid` |
+| `updateView` | `A view named "<name>" already exists` (resending the view's own name passes), `View not found in this grid` |
+| `setDefaultView` | `View not found in this grid` |
+| `insertGroup` | `Group limit reached (20 groups per grid)`, `A group named "<name>" already exists` |
+| `renameGroup` | `A group named "<name>" already exists`, `Group not found in this grid` |
+| `updateGroupIcon` | `Group not found in this grid` |
+| `moveViewToGroup` | `View or group not found in this grid` |
+
+`touchView`, `deleteView` and `deleteGroup` on an unknown id do nothing. The store checks name and description lengths and trims names before calling the storage.
+
+### The two storages
+
+| | `pgliteViewStorage(db)` | `localStorageViewStorage(prefix = 'gridlite-views')` |
+|---|---|---|
+| Keeps | `_gridlite_views`, `_gridlite_view_groups` (shared with svelte-gridlite-kit) | One JSON document per grid under `<prefix>:v1:<grid id>` |
+| `init` | Runs `runViewMigrations(db)` | Throws `localStorage is not available` if it isn't |
+| `watch` | Live queries on both tables, so writes from the kit or other code show | The window `storage` event, so other tabs' writes show |
+| Column state | None: a PGLite grid keeps it with svelte-gridlite-kit's adapter | Yes, in the grid's document |
+| Atomic by | One SQL statement per write | A synchronous read-check-write per call; across tabs the last write wins |
+| Failures | — | An unreadable document reads as empty and refuses writes (`Saved views for this grid are unreadable (key …)`); a full quota gives `Saved views could not be stored: …` |
+
+To copy views between storages, use `moveViews` (see the Recipes skill).
 
 ## Reactive Stores
 
 | Store | Type | Description |
 |---|---|---|
-| `savedViews` | `Readable<SavedView[]>` | All views for this grid, live query backed, sorted by name |
+| `savedViews` | `Readable<SavedView[]>` | All views for this grid, sorted by name; refreshed after every write and on the storage's `watch` |
 | `recentViews` | `Readable<SavedView[]>` | Views used in last 7 days, top 5, sorted by lastUsed desc |
 | `activeViewId` | `Writable<string \| null>` | Currently selected view ID |
 | `activeViewModified` | `Writable<boolean>` | Whether active view has unsaved changes |
 | `activeView` | `Readable<SavedView \| null>` | Derived: full view object for activeViewId |
-| `ready` | `Readable<boolean>` | True after migrations + live queries are set up; stays false if init fails |
+| `ready` | `Readable<boolean>` | True once the storage's `init`, the first load and its `watch` are done; stays false if init fails |
 | `error` | `Readable<Error \| null>` | The initialization error if init failed; null otherwise |
-| `savedGroups` | `Readable<ViewGroup[]>` | All groups for this grid, live query backed, sorted by sortOrder |
+| `savedGroups` | `Readable<ViewGroup[]>` | All groups for this grid, sorted by sortOrder; refreshed like `savedViews` |
 
 ```svelte
 <script>
@@ -61,7 +129,7 @@ const view = await viewStore.actions.save({
   description: 'Filtered to engineering department',
   config: currentConfig
 });
-// view.id is now set, savedViews store auto-updates via live query
+// view.id is now set, and savedViews already holds it
 ```
 
 ### load(id: string): Promise\<SavedView | undefined>
@@ -119,7 +187,7 @@ viewStore.actions.clearActive();
 
 ### nameExists(name, excludeId?): Promise\<boolean>
 
-Check if a view name already exists for this grid. Used for validation.
+Check if a view name already exists for this grid, in `savedViews`. Used for validation; the storage still enforces uniqueness on save.
 
 ```typescript
 const exists = await viewStore.actions.nameExists('My View');
@@ -128,7 +196,7 @@ const existsExcludingSelf = await viewStore.actions.nameExists('My View', curren
 
 ### getStorageStats(): Promise\<{ count, limit, percentFull }>
 
-Get storage usage. Limit is 50 views per grid.
+Get storage usage, counted from `savedViews`. Limit is 50 views per grid.
 
 ```typescript
 const stats = await viewStore.actions.getStorageStats();
@@ -176,7 +244,7 @@ const group = await viewStore.groupActions.createGroup({ name: 'Safety Cases', i
 
 ### renameGroup(id: string, newName: string): Promise\<void>
 
-Rename an existing group. Name must be unique per grid.
+Rename an existing group. Name must be unique per grid; an unknown id throws `Group not found in this grid` (since 0.3.0).
 
 ```typescript
 await viewStore.groupActions.renameGroup(groupId, 'Archived Views');
@@ -184,7 +252,7 @@ await viewStore.groupActions.renameGroup(groupId, 'Archived Views');
 
 ### updateGroupIcon(id: string, icon: string | null): Promise\<void>
 
-Change or remove a group's icon.
+Change or remove a group's icon. An unknown id throws `Group not found in this grid` (since 0.3.0).
 
 ```typescript
 await viewStore.groupActions.updateGroupIcon(groupId, '📁');
@@ -230,10 +298,11 @@ const exists = await viewStore.groupActions.groupNameExists('Safety Cases');
 |---|---|---|
 | Name required (after trimming) | store: `createGroup`, `renameGroup` | `Group name is required` |
 | Name ≤ 100 characters | store: `createGroup`, `renameGroup` | `Group name must be 100 characters or less` |
-| 20 groups per grid | db layer, atomically (`createGroup`) | `Group limit reached (20 groups per grid)` |
-| Unique name per grid | DB `UNIQUE (grid_id, name)`, mapped by the store | `A group named "<name>" already exists` |
+| 20 groups per grid | the storage, atomically (`insertGroup`) | `Group limit reached (20 groups per grid)` |
+| Unique name per grid | the storage (in PGLite, the `UNIQUE (grid_id, name)` constraint, mapped to this message) | `A group named "<name>" already exists` |
+| The group is in this grid | the storage (`renameGroup`, `updateGroupIcon`) | `Group not found in this grid` |
 
-- **Delete behavior**: Views moved to ungrouped (FK ON DELETE SET NULL)
+- **Delete behavior**: Views moved to ungrouped (in PGLite, FK ON DELETE SET NULL)
 
 ## Cleanup
 
@@ -241,7 +310,7 @@ const exists = await viewStore.groupActions.groupNameExists('Safety Cases');
 import { onDestroy } from 'svelte';
 
 onDestroy(() => {
-  viewStore.destroy(); // Unsubscribes live queries
+  viewStore.destroy(); // Stops the storage's watch (PGLite live queries, the storage listener)
 });
 ```
 
@@ -252,8 +321,8 @@ onDestroy(() => {
 | Name required (after trimming) | store: `save`, `update`, `rename` | `View name is required` |
 | Name ≤ 100 characters | store: `save`, `update`, `rename` | `View name must be 100 characters or less` |
 | Description ≤ 500 characters | store: `save`, `update` | `Description must be 500 characters or less` |
-| 50 views per grid | db layer, atomically (`saveView`) | `View limit reached (50 views per grid)` |
-| Unique name per grid | db layer, atomically (`saveView`, `updateView`); not a DB constraint for views | `A view named "<name>" already exists` |
-| The view is in this grid | db layer (`updateView`, `setDefaultView`) | `View not found in this grid` |
+| 50 views per grid | the storage, atomically (`insertView`) | `View limit reached (50 views per grid)` |
+| Unique name per grid | the storage, atomically (`insertView`, `updateView`); not a DB constraint for views | `A view named "<name>" already exists` |
+| The view is in this grid | the storage (`updateView`, `setDefaultView`) | `View not found in this grid` |
 
 Names are stored trimmed; an empty description is stored as none. Rows in the same `grid_id` written by svelte-gridlite-kit's adapter count toward the limit and the name check. Views stored before 0.3 that break a rule (a shared name, a long name) still load, delete and take config-only updates; a rename must meet the rules.

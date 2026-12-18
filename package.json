@@ -63,6 +63,11 @@
     "@electric-sql/pglite": ">=0.5.0 <0.7.0",
     "svelte": "^5.0.0"
   },
+  "peerDependenciesMeta": {
+    "@electric-sql/pglite": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.0",
     "@eslint/js": "^9.0.0",

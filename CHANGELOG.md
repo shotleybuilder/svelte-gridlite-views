@@ -9,12 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A storage interface, `ViewStorage`: the view store now runs over it, so saved views no longer need PGLite. Pass `initViewStore(storage, gridId)` one of the two storages below, or your own (for example your server); `ViewStorage` names the rules a storage must keep (#6).
+  - `pgliteViewStorage(db)`: today's `_gridlite_views` and `_gridlite_view_groups` tables and migrations, with live queries for writes made elsewhere. The tables don't change.
+  - `localStorageViewStorage(prefix)`: one versioned JSON document per grid, with column state too; other tabs' writes show through the `storage` event.
+- `moveViews(from, to, gridIds)`: copies saved views, groups, the default and (when both storages keep it) column state from one storage to another, keeping ids, usage and timestamps. It's for apps leaving PGLite. Safe to re-run; clashing names are merged (groups) or numbered (views); `from` is untouched (#6).
+- The types `ViewStorage`, `ViewUpdates`, `GroupRecord`, `ColumnStateEntry` (the same shape as svelte-gridlite-kit's) and `MoveResult` (#6).
 - `gridId` on the view store: the id passed to `initViewStore` (#12).
 - Keyboard paths in `ViewSidebar`: a "Move to group" list on each view, and Move up / Move down on each group, making the same calls as drag-and-drop (#12).
 - `error` on the view store: a readable `Error | null` holding the initialization error, if init failed (#11).
 
 ### Changed
 
+- `initViewStore`'s first argument is a `ViewStorage` (#6).
+- `@electric-sql/pglite` is an optional peer dependency, needed only for `pgliteViewStorage` (#6).
+- The store keeps its own copy of the grid's views and groups, refreshed after each write and on the storage's `watch`. `recentViews`, `nameExists` and `getStorageStats` read that copy (#6).
+- `groupActions.renameGroup` and `updateGroupIcon` throw `Group not found in this grid` for an id that isn't in the grid; they used to do nothing (#6).
 - `ViewStoreBundle.gridId` is required, so a hand-built bundle (a test fake) must add it (#12).
 - `ViewSidebar`'s default `storageKey` is per grid (`view-sidebar-state:<gridId>`), so two grids' sidebars no longer overwrite each other's pins and collapsed groups. State saved under the old shared default is carried over once (#12).
 - `viewSelected` (ViewSelector and ViewSidebar) fires only once the view has loaded, with the loaded view; a view that no longer exists or fails to load shows a message instead (#12).
@@ -27,7 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `actions.update` and `setDefaultView` throw `View not found in this grid` for an id that isn't in the grid (#11).
 - Every async action waits for initialization, so calling one before ready is safe (#11).
 - The store no longer logs every action to the console; warnings and errors remain (#11).
-- `ViewRow` and `ViewGroupRow` are typed as PGLite returns them: parsed JSONB and `Date` timestamps, plus the `*_utc` text (#11).
+
+### Deprecated
+
+- `initViewStore(db, gridId)` with a PGLite instance: it still works in 0.3.x, wrapped in `pgliteViewStorage(db)`, with a one-time console warning. Pass `pgliteViewStorage(db)` instead; the overload is removed in 0.4.0 (#6).
+
+### Removed
+
+- The low-level db functions (`saveView`, `loadView`, `loadViews`, `deleteView`, `loadDefaultView`, `setDefaultView`, `createGroup`, `renameGroup`, `deleteGroup`, `reorderGroups`, `moveViewToGroup`) and the row types `ViewRow` and `ViewGroupRow`. Use the store's actions, or a `ViewStorage`. `runViewMigrations` stays (#6).
 
 ### Fixed
 

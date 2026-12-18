@@ -1,6 +1,6 @@
 # svelte-gridlite-views
 
-Save and restore table view configurations (filters, sorting, columns) with PGLite persistence. Built for Svelte 5 apps using [svelte-gridlite-kit](https://github.com/shotleybuilder/svelte-gridlite-kit). Features live queries, IndexedDB storage via PGLite, and grid-scoped view management.
+Save and restore table view configurations (filters, sorting, columns) for Svelte 5 apps using [svelte-gridlite-kit](https://github.com/shotleybuilder/svelte-gridlite-kit). Views and their groups are grid-scoped and kept by a `ViewStorage`: PGLite (shared with the grid, with live queries), localStorage, or your own (for example your server).
 
 ## Status
 
@@ -9,19 +9,23 @@ Save and restore table view configurations (filters, sorting, columns) with PGLi
 ## Installation
 
 ```bash
-pnpm add @shotleybuilder/svelte-gridlite-views @electric-sql/pglite
+pnpm add @shotleybuilder/svelte-gridlite-views
+pnpm add @electric-sql/pglite   # only for pgliteViewStorage
 ```
 
-Peer dependencies: Svelte 5 and PGLite `>=0.5.0 <0.7.0`.
+Peer dependencies: Svelte 5, and PGLite `>=0.5.0 <0.7.0` (optional since 0.3.0: needed only for `pgliteViewStorage`).
 
 ## Quick Start
 
 ```svelte
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { PGlite } from '@electric-sql/pglite';
-  import { live } from '@electric-sql/pglite/live';
-  import { initViewStore, ViewSelector, SaveViewModal } from '@shotleybuilder/svelte-gridlite-views';
+  import {
+    initViewStore,
+    localStorageViewStorage,
+    ViewSelector,
+    SaveViewModal
+  } from '@shotleybuilder/svelte-gridlite-views';
   import type { ViewStoreBundle, ViewConfig } from '@shotleybuilder/svelte-gridlite-views';
 
   let viewStore: ViewStoreBundle | null = null;
@@ -30,8 +34,7 @@ Peer dependencies: Svelte 5 and PGLite `>=0.5.0 <0.7.0`.
   let capturedConfig: ViewConfig | null = null;
 
   onMount(async () => {
-    const db = await PGlite.create({ extensions: { live } });
-    viewStore = initViewStore(db, 'my-grid-id');
+    viewStore = initViewStore(localStorageViewStorage(), 'my-grid-id');
     await viewStore.actions.waitForReady();
     ready = true;
   });
@@ -49,14 +52,25 @@ Peer dependencies: Svelte 5 and PGLite `>=0.5.0 <0.7.0`.
 {/if}
 ```
 
-> **SvelteKit note:** PGLite requires browser APIs (WebAssembly, IndexedDB). Disable SSR for pages that use it:
+To keep views in PGLite (shared with a svelte-gridlite-kit grid on PGLite), pass `pgliteViewStorage(db)` instead:
+
+```ts
+import { PGlite } from '@electric-sql/pglite';
+import { live } from '@electric-sql/pglite/live';
+import { initViewStore, pgliteViewStorage } from '@shotleybuilder/svelte-gridlite-views';
+
+const db = await PGlite.create({ extensions: { live } });
+viewStore = initViewStore(pgliteViewStorage(db), 'my-grid-id');
+```
+
+> **SvelteKit note:** the store needs the browser (`initViewStore` throws on the server), and PGLite requires browser APIs (WebAssembly, IndexedDB). Disable SSR for pages that use it:
 >
 > ```typescript
 > // +layout.ts or +page.ts
 > export const ssr = false;
 > ```
 >
-> Also add to your `vite.config.ts`:
+> With PGLite, also add to your `vite.config.ts`:
 >
 > ```typescript
 > optimizeDeps: {
@@ -68,11 +82,11 @@ Peer dependencies: Svelte 5 and PGLite `>=0.5.0 <0.7.0`.
 
 Structured reference docs for every feature, designed to be both human-readable and AI-agent-friendly:
 
-- **[Quick Start](.claude/skills/quick-start/SKILL.md)** — Install, PGLite init, initViewStore, ViewSelector + SaveViewModal
-- **[Store API](.claude/skills/store-api/SKILL.md)** — Complete ViewStoreBundle reference: stores, actions, types
+- **[Quick Start](.claude/skills/quick-start/SKILL.md)** — Install, choosing a storage, initViewStore, ViewSelector + SaveViewModal
+- **[Store API](.claude/skills/store-api/SKILL.md)** — Complete ViewStoreBundle reference: stores, actions, types; the `ViewStorage` interface
 - **[Components](.claude/skills/components/SKILL.md)** — ViewSelector, ViewSidebar and SaveViewModal props, events, patterns
 - **[View CRUD](.claude/skills/view-crud/SKILL.md)** — Save, load, update, delete, rename, default views
-- **[Recipes](.claude/skills/recipes/SKILL.md)** — Integration with svelte-gridlite-kit, multiple grids, migration
+- **[Recipes](.claude/skills/recipes/SKILL.md)** — Integration with svelte-gridlite-kit, multiple grids, leaving PGLite with `moveViews`, your own storage
 
 ## For AI Agents
 
@@ -99,6 +113,8 @@ This library includes structured skill files in `.claude/skills/` optimised for 
 ### Store Factory
 
 ```typescript
+initViewStore(storage: ViewStorage, gridId: string): ViewStoreBundle
+/** @deprecated since 0.3.0, removed in 0.4.0: pass pgliteViewStorage(db) */
 initViewStore(db: PGliteWithLive, gridId: string): ViewStoreBundle
 ```
 
@@ -106,42 +122,34 @@ Returns grid-scoped reactive stores + CRUD actions. See [Store API guide](.claud
 
 ### Validation
 
-The store enforces these, whichever component or code calls it:
+The store and its storage enforce these, whichever component or code calls it:
 
-- 50 views and 20 groups per grid, checked atomically, so concurrent saves can't pass them;
-- names of 1–100 characters, stored trimmed, and descriptions of up to 500;
-- unique view and group names per grid.
+- 50 views and 20 groups per grid, checked atomically by the storage, so concurrent saves can't pass them;
+- names of 1–100 characters, stored trimmed, and descriptions of up to 500 (the store);
+- unique view and group names per grid (the storage).
 
 A broken rule rejects the action with a message such as `View limit reached (50 views per grid)` or `A view named "x" already exists`. The full table is in the [Store API guide](.claude/skills/store-api/SKILL.md#validation-rules). If initialization fails, `waitForReady()` rejects, and the `error` store holds the error.
 
-### Database Functions
-
-Low-level SQL functions for advanced use cases. Each takes the grid after `db` and acts only on that grid's rows (since 0.2.2). They enforce the view limit and unique names, but skip the store's name trimming and length checks, and they will be removed in 0.3.0: prefer `viewStore.actions` and `viewStore.groupActions`.
+### Storage
 
 ```typescript
-// Views
-runViewMigrations(db)                  // Idempotent schema setup
-saveView(db, gridId, input)            // INSERT
-loadView(db, gridId, id)               // SELECT one view
-loadViews(db, gridId)                  // SELECT all for grid
-deleteView(db, gridId, id)             // DELETE one view
-setDefaultView(db, gridId, id)         // Set is_default flag
-loadDefaultView(db, gridId)            // Load default view
-
-// Groups
-createGroup(db, gridId, input)         // Create a group
-renameGroup(db, gridId, id, name)      // Rename a group
-deleteGroup(db, gridId, id)            // Delete (ungroups views via ON DELETE SET NULL)
-reorderGroups(db, gridId, orderedIds)  // Set sort_order by array position
-moveViewToGroup(db, gridId, viewId, groupId) // Assign view to group (null: ungrouped); throws if either is not in the grid
+pgliteViewStorage(db: PGliteWithLive): ViewStorage   // the _gridlite_views tables; init runs the migrations
+localStorageViewStorage(prefix = 'gridlite-views'): ViewStorage  // one JSON document per grid
+moveViews(from: ViewStorage, to: ViewStorage, gridIds: string[]): Promise<MoveResult>
+runViewMigrations(db)                                // idempotent PGLite schema setup
 ```
+
+A `ViewStorage` keeps views, groups and (optionally) column state, keyed by grid id. Implement it to keep views elsewhere, such as on your server; it must enforce the limits and unique names. `moveViews` copies a grid's views from one storage to another, for apps leaving PGLite. See the [Store API guide](.claude/skills/store-api/SKILL.md#viewstorage) and the [Recipes](.claude/skills/recipes/SKILL.md).
+
+The raw db functions (`saveView(db, …)`, `loadViews(db, …)`, the group functions) and the row types `ViewRow` and `ViewGroupRow` were removed in 0.3.0.
 
 ### Types
 
 ```typescript
 SavedView, SavedViewInput, ViewConfig, ViewStoreBundle, ViewActions,
 FilterCondition, FilterLogic, SortConfig, GroupConfig, AggregationConfig,
-ViewRow, ViewGroup, ViewGroupRow, ViewGroupInput, GroupActions
+ViewGroup, ViewGroupInput, GroupActions,
+ViewStorage, ViewUpdates, GroupRecord, ColumnStateEntry, MoveResult
 ```
 
 ## Architecture
@@ -149,27 +157,25 @@ ViewRow, ViewGroup, ViewGroupRow, ViewGroupInput, GroupActions
 ```
 UI Components (Svelte)
     ↕ (events/props)
-Svelte Stores (reactive layer)
-    ↕ (live query callbacks)
-PGLite Live Queries
-    ↕ (SQL)
-PGLite Tables (_gridlite_views, _gridlite_view_groups)
-    ↕ (persistence)
-IndexedDB (idb://)
+Svelte Stores (a cache per grid, refreshed after writes and on watch)
+    ↕ (ViewStorage)
+pgliteViewStorage ── PGLite tables (_gridlite_views, _gridlite_view_groups), live queries
+localStorageViewStorage ── one JSON document per grid
+your own storage ── for example your server
 ```
 
 ### Key Design Decisions
 
-- **No TanStack DB dependency.** PGLite is the sole persistence layer.
-- **Consumer provides PGLite instance.** Avoids multiple databases. Shares the instance with svelte-gridlite-kit.
+- **A storage interface.** The store runs over a `ViewStorage`, so views don't need PGLite (since 0.3.0).
+- **Consumer provides the PGLite instance** when views live in PGLite. Avoids multiple databases; shares the instance with svelte-gridlite-kit.
 - **Grid-scoped views.** Each view belongs to a `grid_id`, enabling multiple independent grids.
 - **Prop-based stores.** `initViewStore()` returns a `ViewStoreBundle` per grid, not global stores. Components receive it as a prop.
-- **Live queries drive reactivity.** When a view is saved/deleted/updated, stores auto-update.
-- **JSONB for complex config.** Filters, sorting, grouping, column state stored as JSONB — queryable and indexable.
+- **The store keeps itself current.** After each write the store refreshes from its storage, and a storage's `watch` (PGLite live queries, the `storage` event) brings in changes made elsewhere.
+- **JSONB for complex config** in PGLite: filters, sorting, grouping and column state as JSONB.
 
 ### Relationship to svelte-gridlite-kit
 
-Both libraries share a single PGLite instance. svelte-gridlite-kit provides the data grid; svelte-gridlite-views provides view persistence. Neither depends on the other at the package level, but they're designed to work together.
+With PGLite, both libraries share a single instance. svelte-gridlite-kit provides the data grid; svelte-gridlite-views provides view persistence. A grid on another adapter (such as the HTTP adapter) keeps its views in another `ViewStorage`. Neither depends on the other at the package level, but they're designed to work together.
 
 ## Origin
 

@@ -12,7 +12,7 @@ user-invocable: true
 Save → Load → Modify table → Update (or Save New) → Delete
 ```
 
-Each action auto-updates the live query-backed stores. No manual `refresh()` needed.
+Each action refreshes the stores from the storage when it resolves. No manual `refresh()` needed.
 
 ## Save a New View
 
@@ -115,14 +115,14 @@ Set a view as the default for this grid:
 
 ```typescript
 await viewStore.actions.setDefaultView(viewId);
-// Clears any existing default, sets is_default = true
+// Clears any existing default; this view becomes the only default
 ```
 
 Load the default view on mount:
 
 ```typescript
 onMount(async () => {
-  viewStore = initViewStore(db, 'my-grid');
+  viewStore = initViewStore(pgliteViewStorage(db), 'my-grid'); // or any ViewStorage
   await viewStore.actions.waitForReady();
 
   const defaultView = await viewStore.actions.loadDefaultView();

@@ -21,7 +21,7 @@ issue: "#6"
 - ✅ Build: the local storage. Files: `storage/local.ts` and `local.test.ts` (the contract plus S6).
 - ✅ Build: the store over `ViewStorage`. Files: `stores/view-store.ts`, `view-store.test.ts` and `src/tests/helpers.ts` (S8, S9).
 - ✅ Build: the move helper and the sidebar over local. Files: `storage/move.ts`, `move.test.ts` (S10) and `components.svelte.test.ts` (S11).
-- ⬜ Build: exports, peer, demo and docs. Files: `index.ts`, `types.ts` (the row types out), `package.json`, `demo/+page.svelte`, and the docs in Design 7.
+- ✅ Build: exports, peer, demo and docs. Files: `index.ts`, `types.ts` (the row types out), `package.json`, `demo/+page.svelte`, and the docs in Design 7.
 - ⬜ Verify: the five checks, the pass-rule searches and the demo pass (both storages, plus a reload).
 - ⬜ Close: the push, and comments on #6 and kit#70 (the interface, and the upsert and `aggregateFilters` notes), each on Jason's go.
 
@@ -76,6 +76,9 @@ issue: "#6"
 |---|---|---|---|---|---|
 | 1 | Major | `stores/view-store.ts` refresh | A write's own refresh could be overtaken by a watch refresh started just after it; the write then returned before the newer refresh landed, so the cache (`groupNameExists`) was briefly stale. Found by T14 over PGLite. | Take | An overtaken refresh awaits the latest (`ee69a5e`); T14 over PGLite, S9c |
 | 2 | Nit | `storage/move.ts` default | The plan says the move keeps timestamps, but setting the default (the only way, `setDefaultView`) gives that one view the move's time as `updatedAt`, as it does on PGLite. A storage method just for this isn't worth it. | Take (documented) | The JSDoc says so; S10a pins it |
+| 3 | Nit | `dist/*.d.ts` and the optional peer | `pgliteViewStorage` and the deprecated overload are typed with PGLite's `PGliteWithLive`, so an app without PGLite installed and with `skipLibCheck: false` gets a missing-module type error from the package's `.d.ts`. SvelteKit's default tsconfig sets `skipLibCheck: true`. | Parked: 0.4.0 removes the overload; a structural type for `db` could follow then | — |
+| 4 | Nit | Scope: the components skill | The plan put the components skill out, but two lines said groups are "stored in PGLite, auto-synced via live queries", which is no longer true for every storage. | Take (wording only) | Fixed in the docs commit |
+| 5 | Nit | Exports | The plan listed `ViewStorage`, `ColumnStateEntry` and `MoveResult`; `ViewUpdates` and `GroupRecord` are exported too, because they appear in `ViewStorage`'s signatures and an app writing its own storage needs them. | Take | `index.ts` |
 
 ## Agent use
 
