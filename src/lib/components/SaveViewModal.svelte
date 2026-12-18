@@ -1,13 +1,24 @@
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte';
+	import { createEventDispatcher, tick } from 'svelte';
 	import type { ViewStoreBundle, ViewConfig } from '../types.js';
+	import { focusOnMount, trapTab, uid } from './focus.js';
 
 	export let viewStore: ViewStoreBundle;
 	export let open = false;
 	export let config: ViewConfig;
 	export let originalQuery: string | undefined = undefined;
 
-	$: ({ actions } = viewStore);
+	$: ({ actions, error: storeError } = viewStore);
+
+	// Ids unique per instance, so two mounted modals don't collide
+	const ids = {
+		title: uid('svgv-save-title'),
+		name: uid('svgv-save-name'),
+		description: uid('svgv-save-description')
+	};
+
+	let panel: HTMLElement | undefined;
+	let returnFocus: HTMLElement | null = null;
 
 	const dispatch = createEventDispatcher<{ save: { id: string; name: string } }>();
 
@@ -16,11 +27,21 @@
 	let saving = false;
 	let error = '';
 
-	// Reset form when modal opens
-	$: if (open) {
-		name = '';
-		description = '';
-		error = '';
+	// Reset the form, and remember where focus was, each time it opens;
+	// give focus back when it closes.
+	let wasOpen = false;
+	$: if (open !== wasOpen) {
+		wasOpen = open;
+		if (open) {
+			name = '';
+			description = '';
+			error = '';
+			returnFocus = document.activeElement as HTMLElement | null;
+		} else {
+			const target = returnFocus;
+			returnFocus = null;
+			tick().then(() => target?.focus());
+		}
 	}
 
 	// Count config items
@@ -30,6 +51,17 @@
 		Object.values(config.columnVisibility).filter(Boolean).length || config.columnOrder.length;
 
 	async function handleSave() {
+		if (saving || $storeError) return;
+		saving = true;
+		error = '';
+		try {
+			await save();
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function save() {
 		if (!name.trim()) {
 			error = 'Name is required';
 			return;
@@ -52,9 +84,6 @@
 			return;
 		}
 
-		saving = true;
-		error = '';
-
 		try {
 			const savedView = await actions.save({
 				name: name.trim(),
@@ -62,83 +91,89 @@
 				config,
 				originalQuery
 			});
-
-			console.log('[SaveViewModal] View saved successfully:', savedView.name);
 			dispatch('save', { id: savedView.id, name: savedView.name });
 			open = false;
 		} catch (err) {
-			console.error('[SaveViewModal] Failed to save view:', err);
-			error = 'Failed to save view. Please try again.';
-		} finally {
-			saving = false;
+			// The store's message says what was refused (limit, duplicate, length)
+			error = err instanceof Error ? err.message : 'Failed to save view. Please try again.';
 		}
 	}
 
 	function handleCancel() {
+		if (saving) return;
 		open = false;
 	}
 
+	// Keys and outside clicks are handled at the window while open, so they
+	// work wherever focus is and no div carries a handler.
 	function handleKeydown(e: KeyboardEvent) {
+		if (!open) return;
 		if (e.key === 'Escape') {
+			e.preventDefault();
 			handleCancel();
-		} else if (e.key === 'Enter' && e.ctrlKey) {
+		} else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+			e.preventDefault();
 			handleSave();
+		} else if (panel) {
+			trapTab(e, panel);
 		}
+	}
+
+	function handleMousedown(e: MouseEvent) {
+		if (open && panel && !panel.contains(e.target as Node)) handleCancel();
 	}
 </script>
 
+<svelte:window on:keydown={handleKeydown} on:mousedown={handleMousedown} />
+
 {#if open}
-	<div
-		class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-		on:click={handleCancel}
-		on:keydown={handleKeydown}
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="modal-title"
-	>
+	<div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
 		<div
+			bind:this={panel}
 			class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4"
-			on:click|stopPropagation
-			role="document"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby={ids.title}
+			tabindex="-1"
 		>
 			<!-- Header -->
 			<div class="px-6 py-4 border-b border-gray-200">
-				<h2 id="modal-title" class="text-xl font-semibold text-gray-900">Save View</h2>
+				<h2 id={ids.title} class="text-xl font-semibold text-gray-900">Save View</h2>
 			</div>
 
 			<!-- Body -->
 			<div class="px-6 py-4 space-y-4">
 				<!-- Name Input -->
 				<div>
-					<label for="view-name" class="block text-sm font-medium text-gray-700 mb-1">
+					<label for={ids.name} class="block text-sm font-medium text-gray-700 mb-1">
 						Name <span class="text-red-500">*</span>
 					</label>
 					<input
-						id="view-name"
+						id={ids.name}
 						type="text"
 						bind:value={name}
 						placeholder="e.g., High-value HSE cases 2024"
 						maxlength="100"
 						class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
 						class:border-red-500={error && !name.trim()}
-						autofocus
+						use:focusOnMount
 					/>
 					<p class="text-xs text-gray-500 mt-1">{name.length}/100 characters</p>
 				</div>
 
 				<!-- Description Input -->
 				<div>
-					<label for="view-description" class="block text-sm font-medium text-gray-700 mb-1">
+					<label for={ids.description} class="block text-sm font-medium text-gray-700 mb-1">
 						Description (optional)
 					</label>
 					<textarea
-						id="view-description"
+						id={ids.description}
 						bind:value={description}
 						placeholder="Brief description of this view..."
 						maxlength="500"
 						rows="3"
 						class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-					/>
+					></textarea>
 					<p class="text-xs text-gray-500 mt-1">{description.length}/500 characters</p>
 				</div>
 
@@ -220,9 +255,13 @@
 				</div>
 
 				<!-- Error Message -->
-				{#if error}
+				{#if $storeError}
+					<div class="bg-red-50 border border-red-200 rounded-md p-3" role="alert">
+						<p class="text-sm text-red-800">Saved views are unavailable: {$storeError.message}</p>
+					</div>
+				{:else if error}
 					<div class="bg-red-50 border border-red-200 rounded-md p-3">
-						<p class="text-sm text-red-800">{error}</p>
+						<p class="text-sm text-red-800" role="alert">{error}</p>
 					</div>
 				{/if}
 			</div>
@@ -240,7 +279,7 @@
 				<button
 					type="button"
 					on:click={handleSave}
-					disabled={saving || !name.trim()}
+					disabled={saving || !name.trim() || !!$storeError}
 					class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
 				>
 					{#if saving}
