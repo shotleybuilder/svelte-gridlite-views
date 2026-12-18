@@ -17,89 +17,193 @@
     recipes/        — Integration with svelte-gridlite-kit
 -->
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte'
-	import { ViewSelector, ViewSidebar, SaveViewModal, initViewStore } from '$lib/index.js'
-	import type { ViewConfig, SavedView, ViewStoreBundle } from '$lib/types.js'
+	import { onMount, onDestroy } from 'svelte';
+	import { ViewSelector, ViewSidebar, SaveViewModal, initViewStore } from '$lib/index.js';
+	import type { ViewConfig, SavedView, ViewStoreBundle } from '$lib/types.js';
 
 	// --- Sample Data ---
 	// Enforcement cases dataset with mixed column types for realistic filter/sort demos
 	const data = [
-		{ id: 1, type: 'Case', date: '2024-03-15', organization: 'ABC Manufacturing Ltd', description: 'Health & Safety violation', fine_amount: 25000, status: 'Closed' },
-		{ id: 2, type: 'Notice', date: '2024-03-10', organization: 'XYZ Construction', description: 'Improvement notice issued', fine_amount: 0, status: 'Active' },
-		{ id: 3, type: 'Case', date: '2024-02-28', organization: 'Global Logistics Inc', description: 'Environmental breach', fine_amount: 50000, status: 'Closed' },
-		{ id: 4, type: 'Notice', date: '2024-02-20', organization: 'Tech Solutions Ltd', description: 'Prohibition notice', fine_amount: 0, status: 'Active' },
-		{ id: 5, type: 'Case', date: '2024-01-15', organization: 'Food Services Group', description: 'Food safety violation', fine_amount: 10000, status: 'Closed' },
-		{ id: 6, type: 'Case', date: '2024-03-01', organization: 'Metro Transport Co', description: 'Safety equipment failure', fine_amount: 35000, status: 'Under Review' },
-		{ id: 7, type: 'Notice', date: '2024-01-28', organization: 'Harbour Logistics', description: 'Fire safety improvement', fine_amount: 0, status: 'Active' },
-		{ id: 8, type: 'Case', date: '2023-12-10', organization: 'Northern Steel Works', description: 'Emissions violation', fine_amount: 75000, status: 'Closed' },
-		{ id: 9, type: 'Notice', date: '2024-02-05', organization: 'City Hospital Trust', description: 'Waste disposal notice', fine_amount: 0, status: 'Closed' },
-		{ id: 10, type: 'Case', date: '2024-03-08', organization: 'Coastal Energy Ltd', description: 'Pipeline safety breach', fine_amount: 120000, status: 'Active' },
-		{ id: 11, type: 'Notice', date: '2024-01-20', organization: 'Riverside Farms', description: 'Chemical storage notice', fine_amount: 0, status: 'Under Review' },
-		{ id: 12, type: 'Case', date: '2023-11-15', organization: 'Summit Construction', description: 'Scaffolding collapse', fine_amount: 45000, status: 'Closed' },
-	]
+		{
+			id: 1,
+			type: 'Case',
+			date: '2024-03-15',
+			organization: 'ABC Manufacturing Ltd',
+			description: 'Health & Safety violation',
+			fine_amount: 25000,
+			status: 'Closed'
+		},
+		{
+			id: 2,
+			type: 'Notice',
+			date: '2024-03-10',
+			organization: 'XYZ Construction',
+			description: 'Improvement notice issued',
+			fine_amount: 0,
+			status: 'Active'
+		},
+		{
+			id: 3,
+			type: 'Case',
+			date: '2024-02-28',
+			organization: 'Global Logistics Inc',
+			description: 'Environmental breach',
+			fine_amount: 50000,
+			status: 'Closed'
+		},
+		{
+			id: 4,
+			type: 'Notice',
+			date: '2024-02-20',
+			organization: 'Tech Solutions Ltd',
+			description: 'Prohibition notice',
+			fine_amount: 0,
+			status: 'Active'
+		},
+		{
+			id: 5,
+			type: 'Case',
+			date: '2024-01-15',
+			organization: 'Food Services Group',
+			description: 'Food safety violation',
+			fine_amount: 10000,
+			status: 'Closed'
+		},
+		{
+			id: 6,
+			type: 'Case',
+			date: '2024-03-01',
+			organization: 'Metro Transport Co',
+			description: 'Safety equipment failure',
+			fine_amount: 35000,
+			status: 'Under Review'
+		},
+		{
+			id: 7,
+			type: 'Notice',
+			date: '2024-01-28',
+			organization: 'Harbour Logistics',
+			description: 'Fire safety improvement',
+			fine_amount: 0,
+			status: 'Active'
+		},
+		{
+			id: 8,
+			type: 'Case',
+			date: '2023-12-10',
+			organization: 'Northern Steel Works',
+			description: 'Emissions violation',
+			fine_amount: 75000,
+			status: 'Closed'
+		},
+		{
+			id: 9,
+			type: 'Notice',
+			date: '2024-02-05',
+			organization: 'City Hospital Trust',
+			description: 'Waste disposal notice',
+			fine_amount: 0,
+			status: 'Closed'
+		},
+		{
+			id: 10,
+			type: 'Case',
+			date: '2024-03-08',
+			organization: 'Coastal Energy Ltd',
+			description: 'Pipeline safety breach',
+			fine_amount: 120000,
+			status: 'Active'
+		},
+		{
+			id: 11,
+			type: 'Notice',
+			date: '2024-01-20',
+			organization: 'Riverside Farms',
+			description: 'Chemical storage notice',
+			fine_amount: 0,
+			status: 'Under Review'
+		},
+		{
+			id: 12,
+			type: 'Case',
+			date: '2023-11-15',
+			organization: 'Summit Construction',
+			description: 'Scaffolding collapse',
+			fine_amount: 45000,
+			status: 'Closed'
+		}
+	];
 
-	const availableColumns = ['id', 'type', 'date', 'organization', 'description', 'fine_amount', 'status']
+	const availableColumns = [
+		'id',
+		'type',
+		'date',
+		'organization',
+		'description',
+		'fine_amount',
+		'status'
+	];
 
 	// --- Table State ---
 	// These represent the current table configuration that gets saved/restored as views
-	let filters: Array<{ id: string; field: string; operator: string; value: unknown }> = []
-	let sorting: Array<{ column: string; direction: 'asc' | 'desc' }> = []
-	let columns = [...availableColumns]
-	let columnOrder = [...availableColumns]
+	let filters: Array<{ id: string; field: string; operator: string; value: unknown }> = [];
+	let sorting: Array<{ column: string; direction: 'asc' | 'desc' }> = [];
+	let columns = [...availableColumns];
+	let columnOrder = [...availableColumns];
 
 	// --- View Store ---
 	// Initialized on mount with PGLite. Each grid gets its own scoped store.
-	let viewStore: ViewStoreBundle | null = null
-	let dbReady = false
-	let storageStats: { count: number; limit: number; percentFull: number } | null = null
+	let viewStore: ViewStoreBundle | null = null;
+	let dbReady = false;
+	let storageStats: { count: number; limit: number; percentFull: number } | null = null;
 
 	// --- Sidebar State ---
-	let showSidebar = true
+	let showSidebar = true;
 
 	// --- Save Modal State ---
-	let showSaveModal = false
-	let capturedConfig: ViewConfig | null = null
+	let showSaveModal = false;
+	let capturedConfig: ViewConfig | null = null;
 
 	onMount(async () => {
 		// Dynamic import — PGLite is browser-only WASM
-		const { PGlite } = await import('@electric-sql/pglite')
-		const { live } = await import('@electric-sql/pglite/live')
+		const { PGlite } = await import('@electric-sql/pglite');
+		const { live } = await import('@electric-sql/pglite/live');
 
-		const db = new PGlite({ extensions: { live } })
+		const db = new PGlite({ extensions: { live } });
 
 		// Initialize view store scoped to 'demo-grid'
-		viewStore = initViewStore(db as any, 'demo-grid')
-		await viewStore.actions.waitForReady()
-		dbReady = true
+		viewStore = initViewStore(db as any, 'demo-grid');
+		await viewStore.actions.waitForReady();
+		dbReady = true;
 
 		// Seed sample groups if none exist
-		const hasGroups = await viewStore.groupActions.groupNameExists('Safety Cases')
+		const hasGroups = await viewStore.groupActions.groupNameExists('Safety Cases');
 		if (!hasGroups) {
-			await viewStore.groupActions.createGroup({ name: 'Safety Cases' })
-			await viewStore.groupActions.createGroup({ name: 'Notices' })
-			await viewStore.groupActions.createGroup({ name: 'Archived' })
+			await viewStore.groupActions.createGroup({ name: 'Safety Cases' });
+			await viewStore.groupActions.createGroup({ name: 'Notices' });
+			await viewStore.groupActions.createGroup({ name: 'Archived' });
 		}
 
 		// Auto-load default view if one exists
-		const defaultView = await viewStore.actions.loadDefaultView()
+		const defaultView = await viewStore.actions.loadDefaultView();
 		if (defaultView) {
-			applyViewConfig(defaultView)
+			applyViewConfig(defaultView);
 		}
 
 		// Load initial storage stats
-		storageStats = await viewStore.actions.getStorageStats()
-	})
+		storageStats = await viewStore.actions.getStorageStats();
+	});
 
 	onDestroy(() => {
-		viewStore?.destroy()
-	})
+		viewStore?.destroy();
+	});
 
 	// --- ViewConfig capture/apply ---
 	// Captures the current table state as a ViewConfig for saving
 	function captureCurrentConfig(): ViewConfig {
-		const visibility: Record<string, boolean> = {}
+		const visibility: Record<string, boolean> = {};
 		for (const col of availableColumns) {
-			visibility[col] = columns.includes(col)
+			visibility[col] = columns.includes(col);
 		}
 
 		return {
@@ -111,141 +215,147 @@
 			columnOrder,
 			columnWidths: {},
 			pageSize: 25
-		}
+		};
 	}
 
 	// Applies a saved view's config to the table state
 	function applyViewConfig(view: SavedView) {
-		filters = view.config.filters
-		sorting = view.config.sorting
+		filters = view.config.filters;
+		sorting = view.config.sorting;
 
 		// Restore column order, validating against available columns
-		columnOrder = view.config.columnOrder.length > 0
-			? view.config.columnOrder.filter(col => availableColumns.includes(col))
-			: [...availableColumns]
+		columnOrder =
+			view.config.columnOrder.length > 0
+				? view.config.columnOrder.filter((col) => availableColumns.includes(col))
+				: [...availableColumns];
 
 		// Restore column visibility
 		if (Object.keys(view.config.columnVisibility).length > 0) {
-			columns = availableColumns.filter(col => view.config.columnVisibility[col] !== false)
+			columns = availableColumns.filter((col) => view.config.columnVisibility[col] !== false);
 		} else {
-			columns = columnOrder
+			columns = columnOrder;
 		}
 	}
 
 	// --- Event Handlers ---
 
 	function handleSaveView() {
-		capturedConfig = captureCurrentConfig()
-		showSaveModal = true
+		capturedConfig = captureCurrentConfig();
+		showSaveModal = true;
 	}
 
 	async function handleUpdateView() {
-		if (!viewStore) return
-		let id: string | null = null
-		const unsub = viewStore.activeViewId.subscribe(v => id = v)
-		unsub()
-		if (!id) return
+		if (!viewStore) return;
+		let id: string | null = null;
+		const unsub = viewStore.activeViewId.subscribe((v) => (id = v));
+		unsub();
+		if (!id) return;
 
-		await viewStore.actions.update(id, { config: captureCurrentConfig() })
-		storageStats = await viewStore.actions.getStorageStats()
+		await viewStore.actions.update(id, { config: captureCurrentConfig() });
+		storageStats = await viewStore.actions.getStorageStats();
 	}
 
 	async function handleViewSelected(event: CustomEvent<{ view: SavedView }>) {
-		applyViewConfig(event.detail.view)
+		applyViewConfig(event.detail.view);
 	}
 
 	async function handleViewSaved(event: CustomEvent<{ id: string; name: string }>) {
 		if (viewStore) {
-			storageStats = await viewStore.actions.getStorageStats()
+			storageStats = await viewStore.actions.getStorageStats();
 		}
 	}
 
 	function handleClearActive() {
-		viewStore?.actions.clearActive()
-		filters = []
-		sorting = []
-		columns = [...availableColumns]
-		columnOrder = [...availableColumns]
+		viewStore?.actions.clearActive();
+		filters = [];
+		sorting = [];
+		columns = [...availableColumns];
+		columnOrder = [...availableColumns];
 	}
 
 	// --- Filter Presets ---
 	// Quick buttons to apply common filter combinations
 
 	function filterActiveCases() {
-		filters = [{ id: crypto.randomUUID(), field: 'status', operator: 'equals', value: 'Active' }]
-		viewStore?.actions.markModified()
+		filters = [{ id: crypto.randomUUID(), field: 'status', operator: 'equals', value: 'Active' }];
+		viewStore?.actions.markModified();
 	}
 
 	function filterHighValue() {
-		filters = [{ id: crypto.randomUUID(), field: 'fine_amount', operator: 'greater_than', value: 25000 }]
-		viewStore?.actions.markModified()
+		filters = [
+			{ id: crypto.randomUUID(), field: 'fine_amount', operator: 'greater_than', value: 25000 }
+		];
+		viewStore?.actions.markModified();
 	}
 
 	function filterCasesOnly() {
-		filters = [{ id: crypto.randomUUID(), field: 'type', operator: 'equals', value: 'Case' }]
-		viewStore?.actions.markModified()
+		filters = [{ id: crypto.randomUUID(), field: 'type', operator: 'equals', value: 'Case' }];
+		viewStore?.actions.markModified();
 	}
 
 	function clearFilters() {
-		filters = []
-		viewStore?.actions.markModified()
+		filters = [];
+		viewStore?.actions.markModified();
 	}
 
 	// --- Sort ---
 
 	function toggleSort(columnId: string) {
-		const existing = sorting.find(s => s.column === columnId)
+		const existing = sorting.find((s) => s.column === columnId);
 		if (existing) {
 			if (existing.direction === 'asc') {
-				sorting = sorting.map(s => s.column === columnId ? { ...s, direction: 'desc' as const } : s)
+				sorting = sorting.map((s) =>
+					s.column === columnId ? { ...s, direction: 'desc' as const } : s
+				);
 			} else {
-				sorting = sorting.filter(s => s.column !== columnId)
+				sorting = sorting.filter((s) => s.column !== columnId);
 			}
 		} else {
-			sorting = [...sorting, { column: columnId, direction: 'asc' }]
+			sorting = [...sorting, { column: columnId, direction: 'asc' }];
 		}
-		viewStore?.actions.markModified()
+		viewStore?.actions.markModified();
 	}
 
 	// --- Column Visibility ---
 
 	function toggleColumn(col: string) {
 		if (columns.includes(col)) {
-			columns = columns.filter(c => c !== col)
+			columns = columns.filter((c) => c !== col);
 		} else {
 			// Re-add in original order
-			columns = availableColumns.filter(c => columns.includes(c) || c === col)
+			columns = availableColumns.filter((c) => columns.includes(c) || c === col);
 		}
-		viewStore?.actions.markModified()
+		viewStore?.actions.markModified();
 	}
 
 	// --- Derived data ---
 
-	$: filteredData = data.filter(row => {
-		return filters.every(filter => {
-			const value = row[filter.field as keyof typeof row]
-			if (filter.operator === 'equals') return value === filter.value
-			if (filter.operator === 'greater_than') return Number(value) > Number(filter.value)
-			return true
-		})
-	})
+	$: filteredData = data.filter((row) => {
+		return filters.every((filter) => {
+			const value = row[filter.field as keyof typeof row];
+			if (filter.operator === 'equals') return value === filter.value;
+			if (filter.operator === 'greater_than') return Number(value) > Number(filter.value);
+			return true;
+		});
+	});
 
-	$: sortedData = sorting.length > 0
-		? [...filteredData].sort((a, b) => {
-				for (const sort of sorting) {
-					const aVal = a[sort.column as keyof typeof a]
-					const bVal = b[sort.column as keyof typeof b]
-					const modifier = sort.direction === 'asc' ? 1 : -1
-					if (aVal < bVal) return -modifier
-					if (aVal > bVal) return modifier
-				}
-				return 0
-		  })
-		: filteredData
+	$: sortedData =
+		sorting.length > 0
+			? [...filteredData].sort((a, b) => {
+					for (const sort of sorting) {
+						const aVal = a[sort.column as keyof typeof a];
+						const bVal = b[sort.column as keyof typeof b];
+						const modifier = sort.direction === 'asc' ? 1 : -1;
+						if (aVal < bVal) return -modifier;
+						if (aVal > bVal) return modifier;
+					}
+					return 0;
+				})
+			: filteredData;
 
 	// Reactive store values for template
-	$: activeViewId = viewStore?.activeViewId
-	$: activeViewModified = viewStore?.activeViewModified
+	$: activeViewId = viewStore?.activeViewId;
+	$: activeViewModified = viewStore?.activeViewModified;
 </script>
 
 <svelte:head>
@@ -267,142 +377,174 @@
 		{:else if viewStore}
 			<div class="demo-layout">
 				<!-- ViewSidebar: persistent panel on the left -->
-				<ViewSidebar
-					{viewStore}
-					isDocked={showSidebar}
-					on:viewSelected={handleViewSelected}
-				/>
+				<ViewSidebar {viewStore} isDocked={showSidebar} on:viewSelected={handleViewSelected} />
 
-			<section>
-				<!-- Toolbar: View controls + filter presets -->
-				<div class="toolbar">
-					<div class="toolbar-row">
-						<!-- Sidebar toggle -->
-						<button type="button" on:click={() => showSidebar = !showSidebar} class="btn btn-ghost" title={showSidebar ? 'Hide sidebar' : 'Show sidebar'}>
-							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" />
-							</svg>
-						</button>
+				<section>
+					<!-- Toolbar: View controls + filter presets -->
+					<div class="toolbar">
+						<div class="toolbar-row">
+							<!-- Sidebar toggle -->
+							<button
+								type="button"
+								on:click={() => (showSidebar = !showSidebar)}
+								class="btn btn-ghost"
+								title={showSidebar ? 'Hide sidebar' : 'Show sidebar'}
+							>
+								<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										stroke-width="2"
+										d="M4 6h16M4 12h16M4 18h7"
+									/>
+								</svg>
+							</button>
 
-						<!-- View Selector dropdown -->
-						<ViewSelector {viewStore} on:viewSelected={handleViewSelected} />
+							<!-- View Selector dropdown -->
+							<ViewSelector {viewStore} on:viewSelected={handleViewSelected} />
 
-						<!-- Update / Save New split button pattern -->
-						{#if $activeViewId && $activeViewModified}
-							<div class="button-group">
-								<button type="button" on:click={handleUpdateView} class="btn btn-primary-left">
-									Update View
+							<!-- Update / Save New split button pattern -->
+							{#if $activeViewId && $activeViewModified}
+								<div class="button-group">
+									<button type="button" on:click={handleUpdateView} class="btn btn-primary-left">
+										Update View
+									</button>
+									<button type="button" on:click={handleSaveView} class="btn btn-primary-right">
+										Save New
+									</button>
+								</div>
+							{:else}
+								<button type="button" on:click={handleSaveView} class="btn btn-primary">
+									Save View
 								</button>
-								<button type="button" on:click={handleSaveView} class="btn btn-primary-right">
-									Save New
+							{/if}
+
+							<!-- Clear active view -->
+							{#if $activeViewId}
+								<button
+									type="button"
+									on:click={handleClearActive}
+									class="btn btn-ghost"
+									title="Clear active view"
+								>
+									Clear
 								</button>
+							{/if}
+
+							<div class="toolbar-divider"></div>
+
+							<!-- Filter presets -->
+							<button type="button" on:click={filterActiveCases} class="btn btn-secondary"
+								>Active Only</button
+							>
+							<button type="button" on:click={filterHighValue} class="btn btn-secondary"
+								>Fines &gt; 25k</button
+							>
+							<button type="button" on:click={filterCasesOnly} class="btn btn-secondary"
+								>Cases Only</button
+							>
+							<button
+								type="button"
+								on:click={clearFilters}
+								class="btn btn-secondary"
+								disabled={filters.length === 0}
+							>
+								Clear Filters
+							</button>
+						</div>
+
+						<!-- Storage stats -->
+						{#if storageStats}
+							<div class="storage-stats">
+								{storageStats.count}/{storageStats.limit} views ({storageStats.percentFull}% full)
 							</div>
-						{:else}
-							<button type="button" on:click={handleSaveView} class="btn btn-primary">
-								Save View
-							</button>
 						{/if}
-
-						<!-- Clear active view -->
-						{#if $activeViewId}
-							<button type="button" on:click={handleClearActive} class="btn btn-ghost" title="Clear active view">
-								Clear
-							</button>
-						{/if}
-
-						<div class="toolbar-divider"></div>
-
-						<!-- Filter presets -->
-						<button type="button" on:click={filterActiveCases} class="btn btn-secondary">Active Only</button>
-						<button type="button" on:click={filterHighValue} class="btn btn-secondary">Fines &gt; 25k</button>
-						<button type="button" on:click={filterCasesOnly} class="btn btn-secondary">Cases Only</button>
-						<button type="button" on:click={clearFilters} class="btn btn-secondary" disabled={filters.length === 0}>
-							Clear Filters
-						</button>
 					</div>
 
-					<!-- Storage stats -->
-					{#if storageStats}
-						<div class="storage-stats">
-							{storageStats.count}/{storageStats.limit} views ({storageStats.percentFull}% full)
-						</div>
-					{/if}
-				</div>
+					<!-- Column visibility toggles -->
+					<div class="column-toggles">
+						<span class="toggle-label">Columns:</span>
+						{#each availableColumns as col}
+							<label class="column-toggle">
+								<input
+									type="checkbox"
+									checked={columns.includes(col)}
+									on:change={() => toggleColumn(col)}
+								/>
+								{col}
+							</label>
+						{/each}
+					</div>
 
-				<!-- Column visibility toggles -->
-				<div class="column-toggles">
-					<span class="toggle-label">Columns:</span>
-					{#each availableColumns as col}
-						<label class="column-toggle">
-							<input type="checkbox" checked={columns.includes(col)} on:change={() => toggleColumn(col)} />
-							{col}
-						</label>
-					{/each}
-				</div>
-
-				<!-- Data Table -->
-				<div class="table-wrapper">
-					<table class="demo-table">
-						<thead>
-							<tr>
-								{#each columns as col}
-									<th on:click={() => toggleSort(col)}>
-										<div class="th-content">
-											{col}
-											{#each sorting as sort}
-												{#if sort.column === col}
-													<span class="sort-indicator">
-														{sort.direction === 'asc' ? '↑' : '↓'}
-													</span>
-												{/if}
-											{/each}
-										</div>
-									</th>
-								{/each}
-							</tr>
-						</thead>
-						<tbody>
-							{#each sortedData as row}
+					<!-- Data Table -->
+					<div class="table-wrapper">
+						<table class="demo-table">
+							<thead>
 								<tr>
 									{#each columns as col}
-										<td>
-											{#if col === 'fine_amount'}
-												{row[col] > 0 ? `£${row[col].toLocaleString()}` : '—'}
-											{:else}
-												{row[col as keyof typeof row]}
-											{/if}
-										</td>
+										<th on:click={() => toggleSort(col)}>
+											<div class="th-content">
+												{col}
+												{#each sorting as sort}
+													{#if sort.column === col}
+														<span class="sort-indicator">
+															{sort.direction === 'asc' ? '↑' : '↓'}
+														</span>
+													{/if}
+												{/each}
+											</div>
+										</th>
 									{/each}
 								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-				<div class="row-count">{sortedData.length} of {data.length} rows</div>
+							</thead>
+							<tbody>
+								{#each sortedData as row}
+									<tr>
+										{#each columns as col}
+											<td>
+												{#if col === 'fine_amount'}
+													{row[col] > 0 ? `£${row[col].toLocaleString()}` : '—'}
+												{:else}
+													{row[col as keyof typeof row]}
+												{/if}
+											</td>
+										{/each}
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+					<div class="row-count">{sortedData.length} of {data.length} rows</div>
 
-				<!-- Debug Panel -->
-				<details class="debug-panel">
-					<summary>Current Table State</summary>
-					<pre><code>{JSON.stringify({
-						filters,
-						sorting,
-						columns,
-						columnOrder,
-						activeViewId: $activeViewId,
-						modified: $activeViewModified
-					}, null, 2)}</code></pre>
-				</details>
-			</section>
+					<!-- Debug Panel -->
+					<details class="debug-panel">
+						<summary>Current Table State</summary>
+						<pre><code
+								>{JSON.stringify(
+									{
+										filters,
+										sorting,
+										columns,
+										columnOrder,
+										activeViewId: $activeViewId,
+										modified: $activeViewModified
+									},
+									null,
+									2
+								)}</code
+							></pre>
+					</details>
+				</section>
 
-			<!-- Save View Modal -->
-			{#if showSaveModal && capturedConfig}
-				<SaveViewModal
-					{viewStore}
-					bind:open={showSaveModal}
-					config={capturedConfig}
-					on:save={handleViewSaved}
-				/>
-			{/if}
+				<!-- Save View Modal -->
+				{#if showSaveModal && capturedConfig}
+					<SaveViewModal
+						{viewStore}
+						bind:open={showSaveModal}
+						config={capturedConfig}
+						on:save={handleViewSaved}
+					/>
+				{/if}
 			</div>
 		{/if}
 	</main>

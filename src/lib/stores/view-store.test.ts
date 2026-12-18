@@ -80,9 +80,9 @@ describe("initViewStore", () => {
   it("validates group input and keeps savedGroups live", async () => {
     const store = initViewStore(db, "g");
     await store.actions.waitForReady();
-    await expect(store.groupActions.createGroup({ name: "  " })).rejects.toThrow(
-      /required/,
-    );
+    await expect(
+      store.groupActions.createGroup({ name: "  " }),
+    ).rejects.toThrow(/required/);
     await expect(
       store.groupActions.createGroup({ name: "x".repeat(101) }),
     ).rejects.toThrow(/100/);

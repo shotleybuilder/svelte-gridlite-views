@@ -25,7 +25,9 @@ beforeEach(async () => {
 describe("views CRUD", () => {
   it("saves a view and reads its config back", async () => {
     const cfg = config({
-      filters: [{ id: "f1", field: "status", operator: "equals", value: "open" }],
+      filters: [
+        { id: "f1", field: "status", operator: "equals", value: "open" },
+      ],
       filterLogic: "or",
       sorting: [{ column: "name", direction: "desc" }],
       columnVisibility: { notes: false },
@@ -113,15 +115,18 @@ describe("views CRUD", () => {
   // with svelte-gridlite-kit's key (grid_id, id), two grids can hold the same
   // view id, and deleteView / updateView match on id alone. This test passes
   // while the bug exists; when R1 fixes it, `it.fails` turns red: make it `it`.
-  it.fails("deleting a view leaves another grid's view with the same id", async () => {
-    await db.exec(`
+  it.fails(
+    "deleting a view leaves another grid's view with the same id",
+    async () => {
+      await db.exec(`
       ALTER TABLE _gridlite_views DROP CONSTRAINT _gridlite_views_pkey CASCADE;
       ALTER TABLE _gridlite_views ADD PRIMARY KEY (grid_id, id);
     `);
-    await db.query(
-      `INSERT INTO _gridlite_views (id, grid_id, name) VALUES ('same', 'g', 'x'), ('same', 'h', 'y')`,
-    );
-    await deleteView(db, "same");
-    expect(await getViewCount(db, "h")).toBe(1);
-  });
+      await db.query(
+        `INSERT INTO _gridlite_views (id, grid_id, name) VALUES ('same', 'g', 'x'), ('same', 'h', 'y')`,
+      );
+      await deleteView(db, "same");
+      expect(await getViewCount(db, "h")).toBe(1);
+    },
+  );
 });

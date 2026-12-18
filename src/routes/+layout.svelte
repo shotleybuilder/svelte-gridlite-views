@@ -1,6 +1,6 @@
 <script>
-	import { page } from '$app/stores'
-	import '../styles/app.css'
+	import { page } from '$app/stores';
+	import '../styles/app.css';
 </script>
 
 <nav class="gridlite-nav">

@@ -34,7 +34,12 @@ describe("groups CRUD", () => {
     const a = await createGroup(db, "g", { name: "A", icon: "star" });
     const b = await createGroup(db, "g", { name: "B" });
     const other = await createGroup(db, "h", { name: "A" });
-    expect(a).toMatchObject({ gridId: "g", name: "A", icon: "star", sortOrder: 0 });
+    expect(a).toMatchObject({
+      gridId: "g",
+      name: "A",
+      icon: "star",
+      sortOrder: 0,
+    });
     expect(b.sortOrder).toBe(1);
     expect(b.icon).toBeUndefined();
     expect(other.sortOrder).toBe(0);

@@ -9,78 +9,79 @@
   set default, modified indicator, storage stats, CSS custom properties.
 -->
 <script lang="ts">
-	import { createEventDispatcher, onMount } from 'svelte'
-	import type { ViewStoreBundle, ViewGroup, SavedView } from '../types.js'
+	import { createEventDispatcher, onMount } from 'svelte';
+	import type { ViewStoreBundle, ViewGroup, SavedView } from '../types.js';
 
 	// --- Props ---
-	export let viewStore: ViewStoreBundle
-	export let groups: ViewGroup[] = []
-	export let storageKey: string = 'view-sidebar-state'
-	export let isDocked: boolean = true
-	export let width: number = 260
-	export let showSearch: boolean = true
-	export let showPinned: boolean = true
-	export let searchPlaceholder: string = 'Search views...'
+	export let viewStore: ViewStoreBundle;
+	export let groups: ViewGroup[] = [];
+	export let storageKey: string = 'view-sidebar-state';
+	export let isDocked: boolean = true;
+	export let width: number = 260;
+	export let showSearch: boolean = true;
+	export let showPinned: boolean = true;
+	export let searchPlaceholder: string = 'Search views...';
 
 	// --- Store destructuring (same pattern as ViewSelector) ---
-	$: ({ savedViews, savedGroups, activeViewId, activeViewModified, actions, groupActions } = viewStore)
+	$: ({ savedViews, savedGroups, activeViewId, activeViewModified, actions, groupActions } =
+		viewStore);
 
 	// --- Internal state ---
-	let searchQuery = ''
-	let collapsedGroupIds: string[] = []
-	let pinnedViewIds: string[] = []
-	let renamingId: string | null = null
-	let renameValue = ''
-	let confirmDeleteId: string | null = null
-	let storageStats: { count: number; limit: number; percentFull: number } | null = null
+	let searchQuery = '';
+	let collapsedGroupIds: string[] = [];
+	let pinnedViewIds: string[] = [];
+	let renamingId: string | null = null;
+	let renameValue = '';
+	let confirmDeleteId: string | null = null;
+	let storageStats: { count: number; limit: number; percentFull: number } | null = null;
 
 	// --- Group management state ---
-	let creatingGroup = false
-	let newGroupName = ''
-	let renamingGroupId: string | null = null
-	let renameGroupValue = ''
+	let creatingGroup = false;
+	let newGroupName = '';
+	let renamingGroupId: string | null = null;
+	let renameGroupValue = '';
 
 	// --- Drag-and-drop state ---
-	let dragViewId: string | null = null
-	let dragGroupId: string | null = null
-	let dropTargetGroupId: string | null = null
+	let dragViewId: string | null = null;
+	let dragGroupId: string | null = null;
+	let dropTargetGroupId: string | null = null;
 
 	const dispatch = createEventDispatcher<{
-		viewSelected: { view: SavedView }
-		deleteView: { id: string }
-		pin: { view: SavedView; isPinned: boolean }
-		groupToggle: { group: ViewGroup; isCollapsed: boolean }
-		groupCreated: { group: ViewGroup }
-		groupDeleted: { id: string }
-		groupRenamed: { id: string; name: string }
-		viewMoved: { viewId: string; groupId: string | null }
-	}>()
+		viewSelected: { view: SavedView };
+		deleteView: { id: string };
+		pin: { view: SavedView; isPinned: boolean };
+		groupToggle: { group: ViewGroup; isCollapsed: boolean };
+		groupCreated: { group: ViewGroup };
+		groupDeleted: { id: string };
+		groupRenamed: { id: string; name: string };
+		viewMoved: { viewId: string; groupId: string | null };
+	}>();
 
 	// --- Persisted sidebar UI state ---
 	interface SidebarState {
-		collapsedGroups: string[]
-		pinnedViews: string[]
-		isDocked: boolean
-		width: number
+		collapsedGroups: string[];
+		pinnedViews: string[];
+		isDocked: boolean;
+		width: number;
 	}
 
 	onMount(() => {
 		if (typeof localStorage !== 'undefined') {
 			try {
-				const saved = localStorage.getItem(storageKey)
+				const saved = localStorage.getItem(storageKey);
 				if (saved) {
-					const state: SidebarState = JSON.parse(saved)
-					collapsedGroupIds = state.collapsedGroups || []
-					pinnedViewIds = state.pinnedViews || []
-					if (state.isDocked !== undefined) isDocked = state.isDocked
-					if (state.width !== undefined) width = state.width
+					const state: SidebarState = JSON.parse(saved);
+					collapsedGroupIds = state.collapsedGroups || [];
+					pinnedViewIds = state.pinnedViews || [];
+					if (state.isDocked !== undefined) isDocked = state.isDocked;
+					if (state.width !== undefined) width = state.width;
 				}
 			} catch (e) {
-				console.warn('[ViewSidebar] Failed to load state:', e)
+				console.warn('[ViewSidebar] Failed to load state:', e);
 			}
 		}
-		loadStorageStats()
-	})
+		loadStorageStats();
+	});
 
 	function saveState() {
 		if (typeof localStorage !== 'undefined') {
@@ -89,27 +90,28 @@
 				pinnedViews: pinnedViewIds,
 				isDocked,
 				width
-			}
-			localStorage.setItem(storageKey, JSON.stringify(state))
+			};
+			localStorage.setItem(storageKey, JSON.stringify(state));
 		}
 	}
 
 	async function loadStorageStats() {
-		storageStats = await actions.getStorageStats()
+		storageStats = await actions.getStorageStats();
 	}
 
 	// --- Reactive: effective groups (store-driven or prop fallback) ---
-	$: effectiveGroups = $savedGroups.length > 0
-		? $savedGroups
-		: groups.map(g => ({
-				...g,
-				gridId: '',
-				sortOrder: g.sortOrder ?? 0,
-				createdAt: '',
-				updatedAt: ''
-			}))
+	$: effectiveGroups =
+		$savedGroups.length > 0
+			? $savedGroups
+			: groups.map((g) => ({
+					...g,
+					gridId: '',
+					sortOrder: g.sortOrder ?? 0,
+					createdAt: '',
+					updatedAt: ''
+				}));
 
-	$: hasStoreGroups = $savedGroups.length > 0
+	$: hasStoreGroups = $savedGroups.length > 0;
 
 	// --- Reactive filtering ---
 	$: filteredViews = searchQuery
@@ -118,210 +120,210 @@
 					v.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
 					v.description?.toLowerCase().includes(searchQuery.toLowerCase())
 			)
-		: $savedViews
+		: $savedViews;
 
-	$: pinnedViews = $savedViews.filter((v) => pinnedViewIds.includes(v.id))
+	$: pinnedViews = $savedViews.filter((v) => pinnedViewIds.includes(v.id));
 
 	// Group views by groupId — uses actual view.groupId
 	$: viewsByGroup = filteredViews.reduce(
 		(acc, view) => {
-			const groupId = view.groupId ?? '__ungrouped__'
-			if (!acc[groupId]) acc[groupId] = []
-			acc[groupId].push(view)
-			return acc
+			const groupId = view.groupId ?? '__ungrouped__';
+			if (!acc[groupId]) acc[groupId] = [];
+			acc[groupId].push(view);
+			return acc;
 		},
 		{} as Record<string, SavedView[]>
-	)
+	);
 
-	$: ungroupedViews = viewsByGroup['__ungrouped__'] || []
-	$: sortedGroups = [...effectiveGroups].sort((a, b) => a.sortOrder - b.sortOrder)
+	$: ungroupedViews = viewsByGroup['__ungrouped__'] || [];
+	$: sortedGroups = [...effectiveGroups].sort((a, b) => a.sortOrder - b.sortOrder);
 
 	// --- Event Handlers ---
 
 	async function selectView(view: SavedView) {
-		await actions.load(view.id)
-		dispatch('viewSelected', { view })
-		await loadStorageStats()
+		await actions.load(view.id);
+		dispatch('viewSelected', { view });
+		await loadStorageStats();
 	}
 
 	function handleTogglePin(view: SavedView, event: MouseEvent) {
-		event.stopPropagation()
-		const isPinned = pinnedViewIds.includes(view.id)
+		event.stopPropagation();
+		const isPinned = pinnedViewIds.includes(view.id);
 		if (isPinned) {
-			pinnedViewIds = pinnedViewIds.filter((id) => id !== view.id)
+			pinnedViewIds = pinnedViewIds.filter((id) => id !== view.id);
 		} else {
-			pinnedViewIds = [...pinnedViewIds, view.id]
+			pinnedViewIds = [...pinnedViewIds, view.id];
 		}
-		saveState()
-		dispatch('pin', { view, isPinned: !isPinned })
+		saveState();
+		dispatch('pin', { view, isPinned: !isPinned });
 	}
 
 	function handleToggleGroup(group: ViewGroup) {
-		const isCollapsed = collapsedGroupIds.includes(group.id)
+		const isCollapsed = collapsedGroupIds.includes(group.id);
 		if (isCollapsed) {
-			collapsedGroupIds = collapsedGroupIds.filter((id) => id !== group.id)
+			collapsedGroupIds = collapsedGroupIds.filter((id) => id !== group.id);
 		} else {
-			collapsedGroupIds = [...collapsedGroupIds, group.id]
+			collapsedGroupIds = [...collapsedGroupIds, group.id];
 		}
-		saveState()
-		dispatch('groupToggle', { group, isCollapsed: !isCollapsed })
+		saveState();
+		dispatch('groupToggle', { group, isCollapsed: !isCollapsed });
 	}
 
 	function startRename(view: SavedView, event: MouseEvent) {
-		event.stopPropagation()
-		renamingId = view.id
-		renameValue = view.name
+		event.stopPropagation();
+		renamingId = view.id;
+		renameValue = view.name;
 	}
 
 	async function confirmRename(id: string) {
-		const trimmed = renameValue.trim()
-		const view = $savedViews.find((v) => v.id === id)
+		const trimmed = renameValue.trim();
+		const view = $savedViews.find((v) => v.id === id);
 		if (trimmed && view && trimmed !== view.name) {
-			await actions.rename(id, trimmed)
+			await actions.rename(id, trimmed);
 		}
-		renamingId = null
-		renameValue = ''
+		renamingId = null;
+		renameValue = '';
 	}
 
 	function cancelRename() {
-		renamingId = null
-		renameValue = ''
+		renamingId = null;
+		renameValue = '';
 	}
 
 	async function handleDelete(id: string, event: MouseEvent) {
-		event.stopPropagation()
-		const view = $savedViews.find((v) => v.id === id)
-		if (!view) return
+		event.stopPropagation();
+		const view = $savedViews.find((v) => v.id === id);
+		if (!view) return;
 
 		if (confirm(`Delete view "${view.name}"?`)) {
-			await actions.delete(id)
-			dispatch('deleteView', { id })
-			await loadStorageStats()
+			await actions.delete(id);
+			dispatch('deleteView', { id });
+			await loadStorageStats();
 		}
 	}
 
 	async function handleSetDefault(view: SavedView, event: MouseEvent) {
-		event.stopPropagation()
-		await actions.setDefaultView(view.id)
+		event.stopPropagation();
+		await actions.setDefaultView(view.id);
 	}
 
 	function formatDate(timestamp: string): string {
-		const date = new Date(timestamp)
-		const now = new Date()
-		const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24))
+		const date = new Date(timestamp);
+		const now = new Date();
+		const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
 
-		if (diffDays === 0) return 'Today'
-		if (diffDays === 1) return 'Yesterday'
-		if (diffDays < 7) return `${diffDays}d ago`
-		if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`
-		return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+		if (diffDays === 0) return 'Today';
+		if (diffDays === 1) return 'Yesterday';
+		if (diffDays < 7) return `${diffDays}d ago`;
+		if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
+		return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 	}
 
 	// --- Group CRUD handlers ---
 
 	async function handleCreateGroup() {
-		const trimmed = newGroupName.trim()
-		if (!trimmed) return
+		const trimmed = newGroupName.trim();
+		if (!trimmed) return;
 		try {
-			const group = await groupActions.createGroup({ name: trimmed })
-			newGroupName = ''
-			creatingGroup = false
-			dispatch('groupCreated', { group })
+			const group = await groupActions.createGroup({ name: trimmed });
+			newGroupName = '';
+			creatingGroup = false;
+			dispatch('groupCreated', { group });
 		} catch (err) {
-			console.error('[ViewSidebar] Failed to create group:', err)
+			console.error('[ViewSidebar] Failed to create group:', err);
 		}
 	}
 
 	function startGroupRename(group: ViewGroup, event: MouseEvent) {
-		event.stopPropagation()
-		renamingGroupId = group.id
-		renameGroupValue = group.name
+		event.stopPropagation();
+		renamingGroupId = group.id;
+		renameGroupValue = group.name;
 	}
 
 	async function confirmGroupRename(id: string) {
-		const trimmed = renameGroupValue.trim()
-		const group = effectiveGroups.find(g => g.id === id)
+		const trimmed = renameGroupValue.trim();
+		const group = effectiveGroups.find((g) => g.id === id);
 		if (trimmed && group && trimmed !== group.name) {
-			await groupActions.renameGroup(id, trimmed)
-			dispatch('groupRenamed', { id, name: trimmed })
+			await groupActions.renameGroup(id, trimmed);
+			dispatch('groupRenamed', { id, name: trimmed });
 		}
-		renamingGroupId = null
-		renameGroupValue = ''
+		renamingGroupId = null;
+		renameGroupValue = '';
 	}
 
 	function cancelGroupRename() {
-		renamingGroupId = null
-		renameGroupValue = ''
+		renamingGroupId = null;
+		renameGroupValue = '';
 	}
 
 	async function handleDeleteGroup(group: ViewGroup, event: MouseEvent) {
-		event.stopPropagation()
+		event.stopPropagation();
 		if (confirm(`Delete group "${group.name}"? Views in this group will be moved to Ungrouped.`)) {
-			await groupActions.deleteGroup(group.id)
-			dispatch('groupDeleted', { id: group.id })
+			await groupActions.deleteGroup(group.id);
+			dispatch('groupDeleted', { id: group.id });
 		}
 	}
 
 	// --- Drag-and-drop handlers ---
 
 	function handleViewDragStart(event: DragEvent, view: SavedView) {
-		dragViewId = view.id
-		dragGroupId = null
-		event.dataTransfer?.setData('text/plain', view.id)
+		dragViewId = view.id;
+		dragGroupId = null;
+		event.dataTransfer?.setData('text/plain', view.id);
 		if (event.dataTransfer) {
-			event.dataTransfer.effectAllowed = 'move'
+			event.dataTransfer.effectAllowed = 'move';
 		}
 	}
 
 	function handleGroupDragStart(event: DragEvent, group: ViewGroup) {
-		dragGroupId = group.id
-		dragViewId = null
-		event.dataTransfer?.setData('text/plain', group.id)
+		dragGroupId = group.id;
+		dragViewId = null;
+		event.dataTransfer?.setData('text/plain', group.id);
 		if (event.dataTransfer) {
-			event.dataTransfer.effectAllowed = 'move'
+			event.dataTransfer.effectAllowed = 'move';
 		}
 	}
 
 	function handleGroupDragOver(event: DragEvent, targetId: string) {
 		if (dragViewId || dragGroupId) {
-			event.preventDefault()
-			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-			dropTargetGroupId = targetId
+			event.preventDefault();
+			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+			dropTargetGroupId = targetId;
 		}
 	}
 
 	function handleGroupDragLeave(event: DragEvent) {
-		const relatedTarget = event.relatedTarget as HTMLElement | null
+		const relatedTarget = event.relatedTarget as HTMLElement | null;
 		if (!relatedTarget || !(event.currentTarget as HTMLElement).contains(relatedTarget)) {
-			dropTargetGroupId = null
+			dropTargetGroupId = null;
 		}
 	}
 
 	async function handleGroupDrop(event: DragEvent, targetGroupId: string | null) {
-		event.preventDefault()
-		dropTargetGroupId = null
+		event.preventDefault();
+		dropTargetGroupId = null;
 
 		if (dragViewId) {
-			await groupActions.moveViewToGroup(dragViewId, targetGroupId)
-			dispatch('viewMoved', { viewId: dragViewId, groupId: targetGroupId })
-			dragViewId = null
+			await groupActions.moveViewToGroup(dragViewId, targetGroupId);
+			dispatch('viewMoved', { viewId: dragViewId, groupId: targetGroupId });
+			dragViewId = null;
 		} else if (dragGroupId && targetGroupId && dragGroupId !== targetGroupId) {
-			const currentOrder = sortedGroups.map(g => g.id)
-			const fromIndex = currentOrder.indexOf(dragGroupId)
-			const toIndex = currentOrder.indexOf(targetGroupId)
+			const currentOrder = sortedGroups.map((g) => g.id);
+			const fromIndex = currentOrder.indexOf(dragGroupId);
+			const toIndex = currentOrder.indexOf(targetGroupId);
 			if (fromIndex >= 0 && toIndex >= 0) {
-				currentOrder.splice(fromIndex, 1)
-				currentOrder.splice(toIndex, 0, dragGroupId)
-				await groupActions.reorderGroups(currentOrder)
+				currentOrder.splice(fromIndex, 1);
+				currentOrder.splice(toIndex, 0, dragGroupId);
+				await groupActions.reorderGroups(currentOrder);
 			}
-			dragGroupId = null
+			dragGroupId = null;
 		}
 	}
 
 	function handleDragEnd() {
-		dragViewId = null
-		dragGroupId = null
-		dropTargetGroupId = null
+		dragViewId = null;
+		dragGroupId = null;
+		dropTargetGroupId = null;
 	}
 </script>
 
@@ -336,11 +338,18 @@
 				{/if}
 				<button
 					class="new-group-btn"
-					on:click={() => { creatingGroup = true }}
+					on:click={() => {
+						creatingGroup = true;
+					}}
 					title="New group"
 				>
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="2"
+							d="M12 4v16m8-8H4"
+						/>
 					</svg>
 				</button>
 			</div>
@@ -358,7 +367,12 @@
 				{#if searchQuery}
 					<button class="clear-search" on:click={() => (searchQuery = '')} title="Clear search">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-sm">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M6 18L18 6M6 6l12 12"
+							/>
 						</svg>
 					</button>
 				{/if}
@@ -375,20 +389,40 @@
 						placeholder="Group name..."
 						maxlength="100"
 						on:keydown={(e) => {
-							if (e.key === 'Enter') handleCreateGroup()
-							if (e.key === 'Escape') { creatingGroup = false; newGroupName = '' }
+							if (e.key === 'Enter') handleCreateGroup();
+							if (e.key === 'Escape') {
+								creatingGroup = false;
+								newGroupName = '';
+							}
 						}}
 						class="rename-input"
 						autofocus
 					/>
 					<button class="action-btn confirm" on:click={handleCreateGroup} title="Create">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M5 13l4 4L19 7"
+							/>
 						</svg>
 					</button>
-					<button class="action-btn cancel" on:click={() => { creatingGroup = false; newGroupName = '' }} title="Cancel">
+					<button
+						class="action-btn cancel"
+						on:click={() => {
+							creatingGroup = false;
+							newGroupName = '';
+						}}
+						title="Cancel"
+					>
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M6 18L18 6M6 6l12 12"
+							/>
 						</svg>
 					</button>
 				</div>
@@ -449,21 +483,35 @@
 									type="text"
 									bind:value={renameGroupValue}
 									on:keydown={(e) => {
-										if (e.key === 'Enter') confirmGroupRename(group.id)
-										if (e.key === 'Escape') cancelGroupRename()
+										if (e.key === 'Enter') confirmGroupRename(group.id);
+										if (e.key === 'Escape') cancelGroupRename();
 									}}
 									class="rename-input"
 									maxlength="100"
 									autofocus
 								/>
-								<button class="action-btn confirm" on:click={() => confirmGroupRename(group.id)} title="Save">
+								<button
+									class="action-btn confirm"
+									on:click={() => confirmGroupRename(group.id)}
+									title="Save"
+								>
 									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+										<path
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											stroke-width="2"
+											d="M5 13l4 4L19 7"
+										/>
 									</svg>
 								</button>
 								<button class="action-btn cancel" on:click={cancelGroupRename} title="Cancel">
 									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+										<path
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											stroke-width="2"
+											d="M6 18L18 6M6 6l12 12"
+										/>
 									</svg>
 								</button>
 							</div>
@@ -476,10 +524,23 @@
 								on:dragstart={(e) => handleGroupDragStart(e, group)}
 								on:dragend={handleDragEnd}
 								on:click={() => handleToggleGroup(group)}
-								on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleToggleGroup(group) }}
+								on:keydown={(e) => {
+									if (e.key === 'Enter' || e.key === ' ') handleToggleGroup(group);
+								}}
 							>
-								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs collapse-icon" class:collapsed={isCollapsed}>
-									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									class="icon-xs collapse-icon"
+									class:collapsed={isCollapsed}
+								>
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										stroke-width="2"
+										d="M9 5l7 7-7 7"
+									/>
 								</svg>
 								{#if group.icon}
 									<span class="group-icon">{group.icon}</span>
@@ -488,14 +549,32 @@
 								<span class="group-count">{groupViews.length}</span>
 								{#if hasStoreGroups}
 									<div class="group-actions">
-										<button class="action-btn" on:click={(e) => startGroupRename(group, e)} title="Rename group">
+										<button
+											class="action-btn"
+											on:click={(e) => startGroupRename(group, e)}
+											title="Rename group"
+										>
 											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+												/>
 											</svg>
 										</button>
-										<button class="action-btn delete" on:click={(e) => handleDeleteGroup(group, e)} title="Delete group">
+										<button
+											class="action-btn delete"
+											on:click={(e) => handleDeleteGroup(group, e)}
+											title="Delete group"
+										>
 											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+												/>
 											</svg>
 										</button>
 									</div>
@@ -518,20 +597,44 @@
 													type="text"
 													bind:value={renameValue}
 													on:keydown={(e) => {
-														if (e.key === 'Enter') confirmRename(view.id)
-														if (e.key === 'Escape') cancelRename()
+														if (e.key === 'Enter') confirmRename(view.id);
+														if (e.key === 'Escape') cancelRename();
 													}}
 													class="rename-input"
 													autofocus
 												/>
-												<button class="action-btn confirm" on:click={() => confirmRename(view.id)} title="Save">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-														<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+												<button
+													class="action-btn confirm"
+													on:click={() => confirmRename(view.id)}
+													title="Save"
+												>
+													<svg
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														class="icon-xs"
+													>
+														<path
+															stroke-linecap="round"
+															stroke-linejoin="round"
+															stroke-width="2"
+															d="M5 13l4 4L19 7"
+														/>
 													</svg>
 												</button>
 												<button class="action-btn cancel" on:click={cancelRename} title="Cancel">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-														<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+													<svg
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														class="icon-xs"
+													>
+														<path
+															stroke-linecap="round"
+															stroke-linejoin="round"
+															stroke-width="2"
+															d="M6 18L18 6M6 6l12 12"
+														/>
 													</svg>
 												</button>
 											</div>
@@ -555,25 +658,72 @@
 													on:click={(e) => handleTogglePin(view, e)}
 													title={pinnedViewIds.includes(view.id) ? 'Unpin' : 'Pin'}
 												>
-													<svg viewBox="0 0 24 24" fill={pinnedViewIds.includes(view.id) ? 'currentColor' : 'none'} stroke="currentColor" class="icon-xs">
+													<svg
+														viewBox="0 0 24 24"
+														fill={pinnedViewIds.includes(view.id) ? 'currentColor' : 'none'}
+														stroke="currentColor"
+														class="icon-xs"
+													>
 														<path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
 													</svg>
 												</button>
-												<button class="action-btn" on:click={(e) => startRename(view, e)} title="Rename">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-														<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+												<button
+													class="action-btn"
+													on:click={(e) => startRename(view, e)}
+													title="Rename"
+												>
+													<svg
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														class="icon-xs"
+													>
+														<path
+															stroke-linecap="round"
+															stroke-linejoin="round"
+															stroke-width="2"
+															d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+														/>
 													</svg>
 												</button>
 												{#if !view.isDefault}
-													<button class="action-btn" on:click={(e) => handleSetDefault(view, e)} title="Set as default">
-														<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-															<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+													<button
+														class="action-btn"
+														on:click={(e) => handleSetDefault(view, e)}
+														title="Set as default"
+													>
+														<svg
+															viewBox="0 0 24 24"
+															fill="none"
+															stroke="currentColor"
+															class="icon-xs"
+														>
+															<path
+																stroke-linecap="round"
+																stroke-linejoin="round"
+																stroke-width="2"
+																d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
+															/>
 														</svg>
 													</button>
 												{/if}
-												<button class="action-btn delete" on:click={(e) => handleDelete(view.id, e)} title="Delete">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-														<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+												<button
+													class="action-btn delete"
+													on:click={(e) => handleDelete(view.id, e)}
+													title="Delete"
+												>
+													<svg
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														class="icon-xs"
+													>
+														<path
+															stroke-linecap="round"
+															stroke-linejoin="round"
+															stroke-width="2"
+															d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+														/>
 													</svg>
 												</button>
 											</div>
@@ -618,20 +768,34 @@
 											type="text"
 											bind:value={renameValue}
 											on:keydown={(e) => {
-												if (e.key === 'Enter') confirmRename(view.id)
-												if (e.key === 'Escape') cancelRename()
+												if (e.key === 'Enter') confirmRename(view.id);
+												if (e.key === 'Escape') cancelRename();
 											}}
 											class="rename-input"
 											autofocus
 										/>
-										<button class="action-btn confirm" on:click={() => confirmRename(view.id)} title="Save">
+										<button
+											class="action-btn confirm"
+											on:click={() => confirmRename(view.id)}
+											title="Save"
+										>
 											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"
+												/>
 											</svg>
 										</button>
 										<button class="action-btn cancel" on:click={cancelRename} title="Cancel">
 											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M6 18L18 6M6 6l12 12"
+												/>
 											</svg>
 										</button>
 									</div>
@@ -655,25 +819,57 @@
 											on:click={(e) => handleTogglePin(view, e)}
 											title={pinnedViewIds.includes(view.id) ? 'Unpin' : 'Pin'}
 										>
-											<svg viewBox="0 0 24 24" fill={pinnedViewIds.includes(view.id) ? 'currentColor' : 'none'} stroke="currentColor" class="icon-xs">
+											<svg
+												viewBox="0 0 24 24"
+												fill={pinnedViewIds.includes(view.id) ? 'currentColor' : 'none'}
+												stroke="currentColor"
+												class="icon-xs"
+											>
 												<path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
 											</svg>
 										</button>
-										<button class="action-btn" on:click={(e) => startRename(view, e)} title="Rename">
+										<button
+											class="action-btn"
+											on:click={(e) => startRename(view, e)}
+											title="Rename"
+										>
 											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+												/>
 											</svg>
 										</button>
 										{#if !view.isDefault}
-											<button class="action-btn" on:click={(e) => handleSetDefault(view, e)} title="Set as default">
+											<button
+												class="action-btn"
+												on:click={(e) => handleSetDefault(view, e)}
+												title="Set as default"
+											>
 												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-													<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+													<path
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														stroke-width="2"
+														d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
+													/>
 												</svg>
 											</button>
 										{/if}
-										<button class="action-btn delete" on:click={(e) => handleDelete(view.id, e)} title="Delete">
+										<button
+											class="action-btn delete"
+											on:click={(e) => handleDelete(view.id, e)}
+											title="Delete"
+										>
 											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+												/>
 											</svg>
 										</button>
 									</div>
@@ -685,7 +881,12 @@
 			{:else if $savedViews.length === 0}
 				<div class="empty-state">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="empty-icon">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="1.5"
+							d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+						/>
 					</svg>
 					<p class="empty-text">No saved views</p>
 					<p class="empty-hint">Save your first view to get started</p>
@@ -839,7 +1040,9 @@
 		margin-bottom: 2px;
 		border: 1px solid transparent;
 		border-radius: 4px;
-		transition: border-color 0.15s ease, background-color 0.15s ease;
+		transition:
+			border-color 0.15s ease,
+			background-color 0.15s ease;
 	}
 
 	.view-group.drop-target {
@@ -867,15 +1070,15 @@
 		background: var(--hover-bg, rgba(0, 0, 0, 0.04));
 	}
 
-	.group-header[draggable="true"] {
+	.group-header[draggable='true'] {
 		cursor: grab;
 	}
 
-	.group-header[draggable="true"]:active {
+	.group-header[draggable='true']:active {
 		cursor: grabbing;
 	}
 
-	.group-header[role="button"] {
+	.group-header[role='button'] {
 		user-select: none;
 	}
 
@@ -946,11 +1149,11 @@
 		border-left-color: var(--focus-color, #3b82f6);
 	}
 
-	.view-item[draggable="true"] {
+	.view-item[draggable='true'] {
 		cursor: grab;
 	}
 
-	.view-item[draggable="true"]:active {
+	.view-item[draggable='true']:active {
 		cursor: grabbing;
 	}
 

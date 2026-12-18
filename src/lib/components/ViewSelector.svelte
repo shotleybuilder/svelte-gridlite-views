@@ -1,130 +1,130 @@
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte'
-	import type { ViewStoreBundle } from '../types.js'
-	import type { SavedView } from '../types.js'
+	import { createEventDispatcher } from 'svelte';
+	import type { ViewStoreBundle } from '../types.js';
+	import type { SavedView } from '../types.js';
 
-	export let viewStore: ViewStoreBundle
+	export let viewStore: ViewStoreBundle;
 
 	const dispatch = createEventDispatcher<{
-		viewSelected: { view: SavedView }
-		deleteView: { id: string }
-	}>()
+		viewSelected: { view: SavedView };
+		deleteView: { id: string };
+	}>();
 
-	$: ({ savedViews, recentViews, activeViewId, activeViewModified, actions } = viewStore)
+	$: ({ savedViews, recentViews, activeViewId, activeViewModified, actions } = viewStore);
 
-	let open = false
-	let searchQuery = ''
-	let renamingId: string | null = null
-	let renameValue = ''
-	let selectedIndex = -1
+	let open = false;
+	let searchQuery = '';
+	let renamingId: string | null = null;
+	let renameValue = '';
+	let selectedIndex = -1;
 
 	// Filter views based on search
 	$: filteredViews = searchQuery
 		? $savedViews.filter((v) => v.name.toLowerCase().includes(searchQuery.toLowerCase()))
-		: $savedViews
+		: $savedViews;
 
 	// Sort views alphabetically
-	$: sortedViews = [...filteredViews].sort((a, b) => a.name.localeCompare(b.name))
+	$: sortedViews = [...filteredViews].sort((a, b) => a.name.localeCompare(b.name));
 
 	// Get active view object
-	$: activeView = $savedViews.find((v) => v.id === $activeViewId)
+	$: activeView = $savedViews.find((v) => v.id === $activeViewId);
 
 	function toggleDropdown() {
-		open = !open
+		open = !open;
 		if (!open) {
-			searchQuery = ''
-			renamingId = null
-			selectedIndex = -1
+			searchQuery = '';
+			renamingId = null;
+			selectedIndex = -1;
 		}
 	}
 
 	function closeDropdown() {
-		open = false
-		searchQuery = ''
-		renamingId = null
-		selectedIndex = -1
+		open = false;
+		searchQuery = '';
+		renamingId = null;
+		selectedIndex = -1;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (!open || renamingId) return
+		if (!open || renamingId) return;
 
-		const viewsList = sortedViews
+		const viewsList = sortedViews;
 
 		switch (event.key) {
 			case 'ArrowDown':
-				event.preventDefault()
-				selectedIndex = Math.min(selectedIndex + 1, viewsList.length - 1)
-				break
+				event.preventDefault();
+				selectedIndex = Math.min(selectedIndex + 1, viewsList.length - 1);
+				break;
 			case 'ArrowUp':
-				event.preventDefault()
-				selectedIndex = Math.max(selectedIndex - 1, -1)
-				break
+				event.preventDefault();
+				selectedIndex = Math.max(selectedIndex - 1, -1);
+				break;
 			case 'Enter':
-				event.preventDefault()
+				event.preventDefault();
 				if (selectedIndex >= 0 && selectedIndex < viewsList.length) {
-					selectView(viewsList[selectedIndex])
+					selectView(viewsList[selectedIndex]);
 				}
-				break
+				break;
 			case 'Escape':
-				event.preventDefault()
-				closeDropdown()
-				break
+				event.preventDefault();
+				closeDropdown();
+				break;
 		}
 	}
 
 	async function selectView(view: SavedView) {
-		console.log('[ViewSelector] Loading view:', view.name)
-		await actions.load(view.id)
-		dispatch('viewSelected', { view })
-		closeDropdown()
+		console.log('[ViewSelector] Loading view:', view.name);
+		await actions.load(view.id);
+		dispatch('viewSelected', { view });
+		closeDropdown();
 	}
 
 	function startRename(view: SavedView, event: Event) {
-		event.stopPropagation()
-		renamingId = view.id
-		renameValue = view.name
+		event.stopPropagation();
+		renamingId = view.id;
+		renameValue = view.name;
 	}
 
 	async function confirmRename(id: string) {
-		const view = $savedViews.find((v) => v.id === id)
-		if (!view) return
+		const view = $savedViews.find((v) => v.id === id);
+		if (!view) return;
 
-		const trimmedValue = renameValue.trim()
+		const trimmedValue = renameValue.trim();
 
 		if (trimmedValue && trimmedValue !== view.name) {
-			await actions.rename(id, trimmedValue)
+			await actions.rename(id, trimmedValue);
 		}
 
-		renamingId = null
-		renameValue = ''
+		renamingId = null;
+		renameValue = '';
 	}
 
 	function cancelRename() {
-		renamingId = null
-		renameValue = ''
+		renamingId = null;
+		renameValue = '';
 	}
 
 	async function deleteView(id: string, event: Event) {
-		event.stopPropagation()
+		event.stopPropagation();
 
-		const view = $savedViews.find((v) => v.id === id)
-		if (!view) return
+		const view = $savedViews.find((v) => v.id === id);
+		if (!view) return;
 
 		if (confirm(`Delete view "${view.name}"?`)) {
-			await actions.delete(id)
-			dispatch('deleteView', { id })
+			await actions.delete(id);
+			dispatch('deleteView', { id });
 		}
 	}
 
 	async function duplicateView(view: SavedView, event: Event) {
-		event.stopPropagation()
+		event.stopPropagation();
 
 		try {
-			let duplicateName = `${view.name} (Copy)`
-			let counter = 2
+			let duplicateName = `${view.name} (Copy)`;
+			let counter = 2;
 			while (await actions.nameExists(duplicateName)) {
-				duplicateName = `${view.name} (Copy ${counter})`
-				counter++
+				duplicateName = `${view.name} (Copy ${counter})`;
+				counter++;
 			}
 
 			await actions.save({
@@ -132,30 +132,30 @@
 				description: view.description,
 				config: view.config,
 				originalQuery: view.originalQuery
-			})
+			});
 
-			console.log('[ViewSelector] Duplicated view:', view.name, '→', duplicateName)
+			console.log('[ViewSelector] Duplicated view:', view.name, '→', duplicateName);
 		} catch (err) {
-			console.error('[ViewSelector] Failed to duplicate view:', err)
-			alert('Failed to duplicate view. Please try again.')
+			console.error('[ViewSelector] Failed to duplicate view:', err);
+			alert('Failed to duplicate view. Please try again.');
 		}
 	}
 
 	function formatDate(timestamp: string): string {
-		const date = new Date(timestamp)
-		const now = new Date()
-		const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24))
+		const date = new Date(timestamp);
+		const now = new Date();
+		const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
 
-		if (diffDays === 0) return 'Today'
-		if (diffDays === 1) return 'Yesterday'
-		if (diffDays < 7) return `${diffDays} days ago`
-		if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`
-		return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+		if (diffDays === 0) return 'Today';
+		if (diffDays === 1) return 'Yesterday';
+		if (diffDays < 7) return `${diffDays} days ago`;
+		if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+		return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 	}
 
 	function handleClickOutside(event: MouseEvent) {
 		if (open && !(event.target as Element).closest('.view-selector')) {
-			closeDropdown()
+			closeDropdown();
 		}
 	}
 </script>
@@ -258,8 +258,18 @@
 										class="p-1 hover:bg-blue-100 rounded"
 										title="Duplicate"
 									>
-										<svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+										<svg
+											class="w-4 h-4 text-blue-600"
+											fill="none"
+											stroke="currentColor"
+											viewBox="0 0 24 24"
+										>
+											<path
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												stroke-width="2"
+												d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+											/>
 										</svg>
 									</button>
 									<button
@@ -268,8 +278,18 @@
 										class="p-1 hover:bg-gray-200 rounded"
 										title="Rename"
 									>
-										<svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+										<svg
+											class="w-4 h-4 text-gray-600"
+											fill="none"
+											stroke="currentColor"
+											viewBox="0 0 24 24"
+										>
+											<path
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												stroke-width="2"
+												d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+											/>
 										</svg>
 									</button>
 									<button
@@ -278,8 +298,18 @@
 										class="p-1 hover:bg-red-100 rounded"
 										title="Delete"
 									>
-										<svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+										<svg
+											class="w-4 h-4 text-red-600"
+											fill="none"
+											stroke="currentColor"
+											viewBox="0 0 24 24"
+										>
+											<path
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												stroke-width="2"
+												d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+											/>
 										</svg>
 									</button>
 								</div>
@@ -298,10 +328,20 @@
 					</h3>
 
 					{#if sortedViews.length === 0}
-						{@const _ = (selectedIndex = -1)}
+						{@const _ = selectedIndex = -1}
 						<div class="py-8 text-center">
-							<svg class="w-12 h-12 mx-auto text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+							<svg
+								class="w-12 h-12 mx-auto text-gray-400 mb-3"
+								fill="none"
+								stroke="currentColor"
+								viewBox="0 0 24 24"
+							>
+								<path
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									stroke-width="2"
+									d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+								/>
 							</svg>
 							<p class="text-sm text-gray-500">
 								{searchQuery ? 'No views found' : 'No saved views yet'}
@@ -320,12 +360,12 @@
 											bind:value={renameValue}
 											on:keydown={(e) => {
 												if (e.key === 'Enter') {
-													e.preventDefault()
-													confirmRename(view.id)
+													e.preventDefault();
+													confirmRename(view.id);
 												}
 												if (e.key === 'Escape') {
-													e.preventDefault()
-													cancelRename()
+													e.preventDefault();
+													cancelRename();
 												}
 											}}
 											class="flex-1 px-2 py-1 text-sm border border-indigo-500 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -338,7 +378,12 @@
 											title="Save (Enter)"
 										>
 											<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"
+												/>
 											</svg>
 										</button>
 										<button
@@ -348,7 +393,12 @@
 											title="Cancel (Esc)"
 										>
 											<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M6 18L18 6M6 6l12 12"
+												/>
 											</svg>
 										</button>
 									</div>
@@ -382,8 +432,18 @@
 											class="p-1 hover:bg-blue-100 rounded"
 											title="Duplicate"
 										>
-											<svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+											<svg
+												class="w-4 h-4 text-blue-600"
+												fill="none"
+												stroke="currentColor"
+												viewBox="0 0 24 24"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+												/>
 											</svg>
 										</button>
 										<button
@@ -392,8 +452,18 @@
 											class="p-1 hover:bg-gray-200 rounded"
 											title="Rename"
 										>
-											<svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+											<svg
+												class="w-4 h-4 text-gray-600"
+												fill="none"
+												stroke="currentColor"
+												viewBox="0 0 24 24"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+												/>
 											</svg>
 										</button>
 										<button
@@ -402,8 +472,18 @@
 											class="p-1 hover:bg-red-100 rounded"
 											title="Delete"
 										>
-											<svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+											<svg
+												class="w-4 h-4 text-red-600"
+												fill="none"
+												stroke="currentColor"
+												viewBox="0 0 24 24"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+												/>
 											</svg>
 										</button>
 									</div>

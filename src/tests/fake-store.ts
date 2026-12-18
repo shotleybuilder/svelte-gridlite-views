@@ -43,7 +43,11 @@ export function fakeStore(views: SavedView[] = [], groups: ViewGroup[] = []) {
       markModified: vi.fn(),
       clearActive: vi.fn(),
       nameExists: vi.fn(async () => false),
-      getStorageStats: vi.fn(async () => ({ count: 0, limit: 50, percentFull: 0 })),
+      getStorageStats: vi.fn(async () => ({
+        count: 0,
+        limit: 50,
+        percentFull: 0,
+      })),
       setDefaultView: vi.fn(async () => {}),
       loadDefaultView: vi.fn(async () => undefined),
       waitForReady: vi.fn(async () => {}),
