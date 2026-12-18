@@ -8,6 +8,10 @@
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type { SavedView, SavedViewInput, ViewRow } from "../types.js";
 import { VIEW_LIMIT } from "./limits.js";
+import { toIso, utcColumns } from "./timestamps.js";
+
+/** SELECT for views: every column, plus the timestamps as UTC ISO text. */
+export const VIEW_SELECT = `SELECT *, ${utcColumns("last_used", "created_at", "updated_at")} FROM _gridlite_views`;
 
 // ─── Row ↔ Domain mapping ─────────────────────────────────────────
 
@@ -45,9 +49,9 @@ export function rowToView(row: ViewRow): SavedView {
     originalQuery: row.original_query ?? undefined,
     isDefault: row.is_default ?? false,
     usageCount: row.usage_count ?? 0,
-    lastUsed: row.last_used,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    lastUsed: toIso(row.last_used_utc, row.last_used),
+    createdAt: toIso(row.created_at_utc, row.created_at),
+    updatedAt: toIso(row.updated_at_utc, row.updated_at),
   };
 }
 
@@ -108,7 +112,7 @@ export async function saveView(
   }
 
   const result = await db.query<ViewRow>(
-    `SELECT * FROM _gridlite_views WHERE grid_id = $1 AND id = $2`,
+    `${VIEW_SELECT} WHERE grid_id = $1 AND id = $2`,
     [gridId, id],
   );
 
@@ -121,7 +125,7 @@ export async function loadView(
   id: string,
 ): Promise<SavedView | undefined> {
   const result = await db.query<ViewRow>(
-    `SELECT * FROM _gridlite_views WHERE grid_id = $1 AND id = $2`,
+    `${VIEW_SELECT} WHERE grid_id = $1 AND id = $2`,
     [gridId, id],
   );
 
@@ -134,7 +138,7 @@ export async function loadViews(
   gridId: string,
 ): Promise<SavedView[]> {
   const result = await db.query<ViewRow>(
-    `SELECT * FROM _gridlite_views WHERE grid_id = $1 ORDER BY name`,
+    `${VIEW_SELECT} WHERE grid_id = $1 ORDER BY name`,
     [gridId],
   );
 
@@ -273,7 +277,7 @@ export async function loadDefaultView(
   gridId: string,
 ): Promise<SavedView | undefined> {
   const result = await db.query<ViewRow>(
-    `SELECT * FROM _gridlite_views WHERE grid_id = $1 AND is_default = TRUE LIMIT 1`,
+    `${VIEW_SELECT} WHERE grid_id = $1 AND is_default = TRUE LIMIT 1`,
     [gridId],
   );
 

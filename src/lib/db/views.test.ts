@@ -296,3 +296,41 @@ describe("default view", () => {
     expect(r.rows[0].n).toBe(1);
   });
 });
+
+// #11 (S1 Findings 4, 7): rows svelte-gridlite-kit wrote count toward the
+// limit, and a kit-created table reads timestamps as ISO strings.
+describe("kit-created table", () => {
+  it("T12 on a kit-created table, kit rows count toward the limit and read as ISO", async () => {
+    const kit = await memoryDb();
+    await kit.exec(`
+      CREATE TABLE _gridlite_views (
+        id TEXT NOT NULL,
+        grid_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT,
+        filters JSONB DEFAULT '[]',
+        filter_logic TEXT DEFAULT 'and',
+        sorting JSONB DEFAULT '[]',
+        grouping JSONB DEFAULT '[]',
+        column_visibility JSONB DEFAULT '{}',
+        column_order JSONB DEFAULT '[]',
+        is_default BOOLEAN DEFAULT false,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        aggregate_filters JSONB DEFAULT '[]',
+        PRIMARY KEY (grid_id, id)
+      );
+      INSERT INTO _gridlite_views (id, grid_id, name)
+        SELECT 'k' || i, 'g', 'kit ' || i FROM generate_series(1, 49) AS i;
+    `);
+    await runViewMigrations(kit);
+    const mine = await saveView(kit, "g", { name: "mine", config: config() });
+    expect(mine.lastUsed).toMatch(/Z$/);
+    await expect(
+      saveView(kit, "g", { name: "one more", config: config() }),
+    ).rejects.toThrow("View limit reached (50 views per grid)");
+    const all = await loadViews(kit, "g");
+    expect(all).toHaveLength(50);
+    expect(all.every((v) => typeof v.createdAt === "string")).toBe(true);
+  });
+});

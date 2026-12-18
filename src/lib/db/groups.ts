@@ -8,6 +8,10 @@
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type { ViewGroup, ViewGroupRow, ViewGroupInput } from "../types.js";
 import { GROUP_LIMIT } from "./limits.js";
+import { toIso, utcColumns } from "./timestamps.js";
+
+/** SELECT for groups: every column, plus the timestamps as UTC ISO text. */
+export const GROUP_SELECT = `SELECT *, ${utcColumns("created_at", "updated_at")} FROM _gridlite_view_groups`;
 
 // ─── Row ↔ Domain mapping ─────────────────────────────────────────
 
@@ -18,8 +22,8 @@ export function rowToGroup(row: ViewGroupRow): ViewGroup {
     name: row.name,
     icon: row.icon ?? undefined,
     sortOrder: row.sort_order,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    createdAt: toIso(row.created_at_utc, row.created_at),
+    updatedAt: toIso(row.updated_at_utc, row.updated_at),
   };
 }
 
@@ -48,7 +52,7 @@ export async function createGroup(
   }
 
   const result = await db.query<ViewGroupRow>(
-    `SELECT * FROM _gridlite_view_groups WHERE grid_id = $1 AND id = $2`,
+    `${GROUP_SELECT} WHERE grid_id = $1 AND id = $2`,
     [gridId, id],
   );
 

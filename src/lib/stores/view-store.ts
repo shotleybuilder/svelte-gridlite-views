@@ -20,9 +20,9 @@ import type {
   ViewGroupInput,
   GroupActions,
 } from "../types.js";
-import { rowToView } from "../db/views.js";
+import { rowToView, VIEW_SELECT } from "../db/views.js";
 import * as viewDb from "../db/views.js";
-import { rowToGroup } from "../db/groups.js";
+import { rowToGroup, GROUP_SELECT } from "../db/groups.js";
 import * as groupDb from "../db/groups.js";
 import { runViewMigrations } from "../db/migrations.js";
 import { VIEW_LIMIT, NAME_MAX, DESCRIPTION_MAX } from "../db/limits.js";
@@ -108,7 +108,7 @@ export function initViewStore(
   async function setupLiveQueries(): Promise<void> {
     // All views for this grid
     const allViewsResult = await db.live.query<ViewRow>(
-      `SELECT * FROM _gridlite_views WHERE grid_id = $1 ORDER BY name`,
+      `${VIEW_SELECT} WHERE grid_id = $1 ORDER BY name`,
       [gridId],
       (results) => {
         savedViews.set(results.rows.map(rowToView));
@@ -121,7 +121,7 @@ export function initViewStore(
 
     // Recent views (last 7 days, top 5)
     const recentViewsResult = await db.live.query<ViewRow>(
-      `SELECT * FROM _gridlite_views
+      `${VIEW_SELECT}
 			 WHERE grid_id = $1 AND last_used > NOW() - INTERVAL '7 days'
 			 ORDER BY last_used DESC LIMIT 5`,
       [gridId],
@@ -135,7 +135,7 @@ export function initViewStore(
 
     // All groups for this grid, ordered by sort_order
     const groupsResult = await db.live.query<ViewGroupRow>(
-      `SELECT * FROM _gridlite_view_groups WHERE grid_id = $1 ORDER BY sort_order`,
+      `${GROUP_SELECT} WHERE grid_id = $1 ORDER BY sort_order`,
       [gridId],
       (results) => {
         savedGroups.set(results.rows.map(rowToGroup));
