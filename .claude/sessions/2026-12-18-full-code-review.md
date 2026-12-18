@@ -1,15 +1,48 @@
 ---
 session: Full code review
 type: review
-status: active
+status: closed
 opened: 2026-12-18
 version: "0.3"
-plan: ~/.claude/plans/mossy-prancing-lobster-of-9bb97bb9-b276-4199-9868-6d6c03784a97.md   # approved 2026-12-18
+plan: .claude/plans/2026-12-18-full-code-review.md   # approved 2026-12-18
 depends_on:
   - 2026-12-18-devkit-tooling-baseline
+closed: 2026-12-18
+outcome: success
+summary: >
+  The first full review of sgv 0.2.1. A new sgv code standard, and three Fable reviews (data layer, components,
+  API contract), found 22 findings: 2 Blockers already pinned by S0 (cross-grid SQL, migration order) plus a
+  swallowed init failure, limits enforced only in the modal, Date timestamps typed as strings, a destroy leak,
+  wrong doc examples, Tailwind-only styling and keyboard gaps. All were taken and filed as #7-#12 in milestones
+  0.2.2 and 0.3.0. The v0.3 roadmap now ships as 0.2.2, then 0.3.0 (#11, #12, #6, #5), then 1.0.
+decisions:
+  - what: "0.2.2 adds a required gridId to the exported raw db functions; 0.3.0 removes the raw db exports"
+    why: "The old signatures can delete another grid's views; #6's storage interface replaces direct db access"
+    result: "#7 (0.2.2), comment on #6"
+  - what: "A failed init rejects waitForReady and leaves ready false in 0.2.2; an error store in 0.3.0"
+    why: "Today a failed migration shows as a ready store with no views"
+    result: "#8, #11"
+  - what: "Timestamps converted to ISO strings in the mappers; the documented type stays"
+    why: "It keeps the documented contract and suits #6's localStorage and HTTP storages"
+    result: "#11"
+  - what: "A store contract session lands before #6, separate from it"
+    why: "#6 is planned against behaviour already fixed and pinned by tests"
+    result: "2026-12-18-store-contract pending; 2026-12-18-components-correctness pending"
+metrics:
+  findings: { blocker: 2, major: 17, nit: 3, take: 22, contest: 0 }
+  issues_filed: 6
+  milestones: 3
+  review_tokens: 201000
+lessons:
+  - title: "The code reviewer needs a repo-specific standard"
+    detail: "sertantai:code-reviewer stops without .claude/review-standards/code.md, and the hub's is about its auth proxy. A library's rule is different: grid scoping, stored data and SQL parameters. Write the standard in the review session, before the review runs."
+    tag: process
+  - title: "Chunk the review by contract, not by file size"
+    detail: "A third chunk that only compared the docs with the exports found the wrong CLAUDE.md update example (edits silently lost) and the exported signatures that the SQL fix breaks, which the code chunks missed or only touched."
+    tag: review
 ---
 
-# Session: Full code review (ACTIVE)
+# Session: Full code review (CLOSED)
 
 ## Problem
 
@@ -24,7 +57,7 @@ sgv 0.2.1 has never been reviewed as a whole, and it is about to take the #6 sto
 - ✅ Triage: reviewer findings plus S0 Findings 3 and 5 into the Findings table (Take/Contest, destination); stop for Jason on Contests and API or table changes
 - ✅ Triage: Takes as GitHub issues grouped into pending session docs; add Takes to the kit-compat patch where they belong (issues: Jason's go)
 - ✅ Track: reshape `.claude/versions/v0.3.md` into releases (0.2.2 R1, 0.3.0 with #6 and #5, 1.0 criteria), with GitHub milestones (Jason's go)
-- ⬜ Close: `/sertantai:session-close`
+- ✅ Close: `/sertantai:session-close`
 
 ## Pass rule (fixed)
 
@@ -114,6 +147,22 @@ Filed 2026-12-18 on Jason's go: #7 (Findings 1, 3), #8 (2), #9 (16, 19, 20), #10
 | 20 | Nit | README, CLAUDE.md | README says v0.2.0 and `npm`, omits ViewSidebar from Guides and `storageKey`/`searchPlaceholder` from props; CLAUDE.md says 11 view actions (12). Review C7 | Take | R1 (docs) |
 | 21 | Nit | `views.ts:177`, store | False cascade comment; `updateView` can't clear a description; `console.log` on every action; `ViewGroup.isCollapsed` never set. Review A nits | Take | Store contract |
 | 22 | Nit | components, demo | The rest of S0 Finding 3: unused vars (`confirmDeleteId`, `Writable`, `initPromise`, `PGliteWithLive`), demo `href` without `resolve()`, one `any`; fixed element ids collide with two modals; self-closing `<textarea />`. Review B nits | Take | Components |
+
+## Outcome
+
+**Success.**
+
+1. PASS: `.claude/review-standards/code.md` and `README.md` are committed (`b8341cc`).
+2. PASS: every file in Scope "In" was reviewed in chunks A, B and C. The reports are in `.claude/reviews/2026-12-18-full-code-review-{A,B,C}-code.md` (`3ecbc83`).
+3. PASS: 22 findings, including S0's Findings 3 and 5 (now 22, 10, 11 and 14). All are Take with a destination; none is contested.
+4. PASS, with one difference. Every Take has an issue (#7–#12, with Finding 10 on #5) and a row in `v0.3.md`, and the body lists the releases 0.2.2, 0.3.0 and the 1.0 criteria. `releases:` in the frontmatter stays `[]`: in the fleet format (`devkit/versions/README.md`) it lists tags already cut, so the planned releases went in the body and the milestones instead.
+5. PASS: `session_index.py --check` is clean and the hooks passed on each commit. The profile's checks: `check`, `test:run` (25/25), `lint` (0 errors, 16 warnings, the baseline's debt), `package` and `build` all pass.
+
+- Docs: new `.claude/review-standards/`; `.claude/versions/v0.3.md` reshaped. Consumer docs are unchanged here: their errors are #9 (0.2.2) and #11.
+- Knowledge: none.
+- Changelog: none. No code or package change; the fixes carry their own entries.
+- Cross-repo: none. Findings 1 and 2 concern the table shared with svelte-gridlite-kit; the fixes stay in sgv (#7, #8).
+- Next: `2026-12-18-kit-compat-patch` (0.2.2: #7–#10, #2), then `2026-12-18-store-contract` (#11), #6, `2026-12-18-components-correctness` (#12) and #5.
 
 ## Agent use
 
