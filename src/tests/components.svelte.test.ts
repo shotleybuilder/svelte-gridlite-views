@@ -587,7 +587,7 @@ describe("ViewSidebar state and errors", () => {
     vi.mocked(store.groupActions.reorderGroups).mockRejectedValueOnce(
       new Error("no reorder"),
     );
-    const headers = document.querySelectorAll(".group-header");
+    const headers = document.querySelectorAll(".group-toggle");
     await fireEvent.dragStart(headers[1]);
     await fireEvent.drop(screen.getByRole("group", { name: "G1" }));
     expect(await screen.findByText("no reorder")).toBeTruthy();
@@ -601,5 +601,83 @@ describe("ViewSidebar state and errors", () => {
     expect(screen.getByText("Saved views are unavailable: boom")).toBeTruthy();
     expect(screen.queryByText(/\/50$/)).toBeNull();
     expect(screen.queryByText("A")).toBeNull();
+  });
+});
+
+// ── #12: ViewSidebar keyboard and names (Design 4) ───────────────
+
+describe("ViewSidebar keyboard", () => {
+  function twoGroups() {
+    const g1 = group({ name: "G1", sortOrder: 0 });
+    const g2 = group({ name: "G2", sortOrder: 1 });
+    const a = view({ name: "A", groupId: g1.id });
+    return { g1, g2, a, store: fakeStore([a], [g1, g2]) };
+  }
+
+  it("C15 the group toggle is a button with aria-expanded; Enter on Rename doesn't toggle", async () => {
+    const { store } = twoGroups();
+    render(ViewSidebar, { viewStore: store });
+    const toggle = within(screen.getByRole("group", { name: "G1" }))
+      .getAllByRole("button")
+      .find((b) => b.hasAttribute("aria-expanded"));
+    expect(toggle?.tagName).toBe("BUTTON");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+
+    const rename = screen.getByRole("button", { name: 'Rename group "G1"' });
+    rename.focus();
+    await fireEvent.keyDown(rename, { key: "Enter" });
+    expect(screen.getByText("A")).toBeTruthy();
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+
+    await fireEvent.click(toggle!);
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("C16 moves a view and reorders groups without dragging", async () => {
+    const { g1, g2, a, store } = twoGroups();
+    const onMoved = vi.fn();
+    render(ViewSidebar, {
+      props: { viewStore: store },
+      events: { viewMoved: onMoved },
+    });
+
+    const move = screen.getByRole("button", { name: 'Move "A" to group' });
+    await fireEvent.click(move);
+    expect(move.getAttribute("aria-expanded")).toBe("true");
+    const menu = screen.getByRole("group", { name: 'Move "A" to' });
+    expect(within(menu).queryByRole("button", { name: "G1" })).toBeNull();
+    expect(
+      within(menu).getByRole("button", { name: "Ungrouped" }),
+    ).toBeTruthy();
+    await fireEvent.click(within(menu).getByRole("button", { name: "G2" }));
+    await vi.waitFor(() =>
+      expect(store.groupActions.moveViewToGroup).toHaveBeenCalledWith(
+        a.id,
+        g2.id,
+      ),
+    );
+    expect(onMoved.mock.calls[0][0].detail).toEqual({
+      viewId: a.id,
+      groupId: g2.id,
+    });
+
+    await fireEvent.click(move);
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: 'Move "A" to' })).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(move));
+
+    const up1 = screen.getByRole("button", { name: 'Move group "G1" up' });
+    const down2 = screen.getByRole("button", { name: 'Move group "G2" down' });
+    expect((up1 as HTMLButtonElement).disabled).toBe(true);
+    expect((down2 as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(
+      screen.getByRole("button", { name: 'Move group "G1" down' }),
+    );
+    await vi.waitFor(() =>
+      expect(store.groupActions.reorderGroups).toHaveBeenCalledWith([
+        g2.id,
+        g1.id,
+      ]),
+    );
   });
 });

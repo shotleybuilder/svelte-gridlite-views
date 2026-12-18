@@ -9,9 +9,10 @@
   set default, modified indicator, storage stats, CSS custom properties.
 -->
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte';
+	import { createEventDispatcher, tick } from 'svelte';
 	import type { ViewStoreBundle, ViewGroup, SavedView } from '../types.js';
 	import { VIEW_LIMIT } from '../db/limits.js';
+	import { focusOnMount, uid } from './focus.js';
 
 	// --- Props ---
 	export let viewStore: ViewStoreBundle;
@@ -49,6 +50,11 @@
 	let newGroupName = '';
 	let renamingGroupId: string | null = null;
 	let renameGroupValue = '';
+
+	// --- Keyboard move state ---
+	const idPrefix = uid('svgv-sidebar');
+	/** The view whose "Move to group" list is open, if any. */
+	let moveMenuFor: string | null = null;
 
 	// --- Drag-and-drop state ---
 	let dragViewId: string | null = null;
@@ -296,6 +302,53 @@
 		}
 	}
 
+	// --- Keyboard move and reorder (the same calls a drop makes) ---
+
+	function moveButtonId(viewId: string) {
+		return `${idPrefix}-move-${viewId}`;
+	}
+
+	function toggleMoveMenu(view: SavedView, event: MouseEvent) {
+		event.stopPropagation();
+		moveMenuFor = moveMenuFor === view.id ? null : view.id;
+	}
+
+	function closeMoveMenu(returnFocus: boolean) {
+		const viewId = moveMenuFor;
+		moveMenuFor = null;
+		if (returnFocus && viewId) {
+			tick().then(() => document.getElementById(moveButtonId(viewId))?.focus());
+		}
+	}
+
+	async function moveTo(view: SavedView, groupId: string | null) {
+		closeMoveMenu(true);
+		if (await attempt(() => groupActions.moveViewToGroup(view.id, groupId)))
+			dispatch('viewMoved', { viewId: view.id, groupId });
+	}
+
+	async function moveGroup(group: ViewGroup, delta: -1 | 1) {
+		const order = sortedGroups.map((g) => g.id);
+		const from = order.indexOf(group.id);
+		const to = from + delta;
+		if (from < 0 || to < 0 || to >= order.length) return;
+		[order[from], order[to]] = [order[to], order[from]];
+		await attempt(() => groupActions.reorderGroups(order));
+	}
+
+	function handleWindowKeydown(event: KeyboardEvent) {
+		if (moveMenuFor && event.key === 'Escape') {
+			event.preventDefault();
+			closeMoveMenu(true);
+		}
+	}
+
+	function handleWindowClick(event: MouseEvent) {
+		if (!moveMenuFor) return;
+		const target = event.target as Element | null;
+		if (!target?.closest('.move-menu')) closeMoveMenu(false);
+	}
+
 	// --- Drag-and-drop handlers ---
 
 	function handleViewDragStart(event: DragEvent, view: SavedView) {
@@ -366,6 +419,8 @@
 	}
 </script>
 
+<svelte:window on:keydown={handleWindowKeydown} on:click={handleWindowClick} />
+
 {#if isDocked}
 	<aside class="view-sidebar" style="width: {width}px;">
 		<!-- Header -->
@@ -381,6 +436,7 @@
 						creatingGroup = true;
 					}}
 					title="New group"
+					aria-label="New group"
 				>
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 						<path
@@ -401,10 +457,16 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder={searchPlaceholder}
+					aria-label={searchPlaceholder}
 					class="search-input"
 				/>
 				{#if searchQuery}
-					<button class="clear-search" on:click={() => (searchQuery = '')} title="Clear search">
+					<button
+						class="clear-search"
+						on:click={() => (searchQuery = '')}
+						title="Clear search"
+						aria-label="Clear search"
+					>
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-sm">
 							<path
 								stroke-linecap="round"
@@ -434,6 +496,7 @@
 							type="text"
 							bind:value={newGroupName}
 							placeholder="Group name..."
+							aria-label="New group name"
 							maxlength="100"
 							on:keydown={(e) => {
 								if (e.key === 'Enter') handleCreateGroup();
@@ -443,9 +506,14 @@
 								}
 							}}
 							class="rename-input"
-							autofocus
+							use:focusOnMount
 						/>
-						<button class="action-btn confirm" on:click={handleCreateGroup} title="Create">
+						<button
+							class="action-btn confirm"
+							on:click={handleCreateGroup}
+							title="Create"
+							aria-label="Create group"
+						>
 							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 								<path
 									stroke-linecap="round"
@@ -462,6 +530,7 @@
 								newGroupName = '';
 							}}
 							title="Cancel"
+							aria-label="Cancel new group"
 						>
 							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 								<path
@@ -499,6 +568,7 @@
 										class="action-btn pinned"
 										on:click={(e) => handleTogglePin(view, e)}
 										title="Unpin view"
+										aria-label={`Unpin "${view.name}"`}
 									>
 										<svg viewBox="0 0 24 24" fill="currentColor" class="icon-xs">
 											<path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
@@ -535,12 +605,13 @@
 										}}
 										class="rename-input"
 										maxlength="100"
-										autofocus
+										use:focusOnMount
 									/>
 									<button
 										class="action-btn confirm"
 										on:click={() => confirmGroupRename(group.id)}
 										title="Save"
+										aria-label="Save group name"
 									>
 										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 											<path
@@ -551,7 +622,12 @@
 											/>
 										</svg>
 									</button>
-									<button class="action-btn cancel" on:click={cancelGroupRename} title="Cancel">
+									<button
+										class="action-btn cancel"
+										on:click={cancelGroupRename}
+										title="Cancel"
+										aria-label="Cancel group rename"
+									>
 										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 											<path
 												stroke-linecap="round"
@@ -563,43 +639,75 @@
 									</button>
 								</div>
 							{:else}
-								<div
-									class="group-header"
-									role="button"
-									tabindex="0"
-									draggable={hasStoreGroups}
-									on:dragstart={(e) => handleGroupDragStart(e, group)}
-									on:dragend={handleDragEnd}
-									on:click={() => handleToggleGroup(group)}
-									on:keydown={(e) => {
-										if (e.key === 'Enter' || e.key === ' ') handleToggleGroup(group);
-									}}
-								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										class="icon-xs collapse-icon"
-										class:collapsed={isCollapsed}
+								<div class="group-header">
+									<button
+										type="button"
+										class="group-toggle"
+										aria-expanded={!isCollapsed}
+										draggable={hasStoreGroups}
+										on:dragstart={(e) => handleGroupDragStart(e, group)}
+										on:dragend={handleDragEnd}
+										on:click={() => handleToggleGroup(group)}
 									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											stroke-width="2"
-											d="M9 5l7 7-7 7"
-										/>
-									</svg>
-									{#if group.icon}
-										<span class="group-icon">{group.icon}</span>
-									{/if}
-									<span class="group-name">{group.name}</span>
-									<span class="group-count">{groupViews.length}</span>
+										<svg
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											class="icon-xs collapse-icon"
+											class:collapsed={isCollapsed}
+										>
+											<path
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												stroke-width="2"
+												d="M9 5l7 7-7 7"
+											/>
+										</svg>
+										{#if group.icon}
+											<span class="group-icon">{group.icon}</span>
+										{/if}
+										<span class="group-name">{group.name}</span>
+										<span class="group-count">{groupViews.length}</span>
+									</button>
 									{#if hasStoreGroups}
 										<div class="group-actions">
 											<button
 												class="action-btn"
+												on:click={() => moveGroup(group, -1)}
+												disabled={sortedGroups[0]?.id === group.id}
+												title="Move up"
+												aria-label={`Move group "${group.name}" up`}
+											>
+												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs"
+													><path
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														stroke-width="2"
+														d="M5 15l7-7 7 7"
+													/></svg
+												>
+											</button>
+											<button
+												class="action-btn"
+												on:click={() => moveGroup(group, 1)}
+												disabled={sortedGroups[sortedGroups.length - 1]?.id === group.id}
+												title="Move down"
+												aria-label={`Move group "${group.name}" down`}
+											>
+												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs"
+													><path
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														stroke-width="2"
+														d="M19 9l-7 7-7-7"
+													/></svg
+												>
+											</button>
+											<button
+												class="action-btn"
 												on:click={(e) => startGroupRename(group, e)}
 												title="Rename group"
+												aria-label={`Rename group "${group.name}"`}
 											>
 												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 													<path
@@ -614,6 +722,7 @@
 												class="action-btn delete"
 												on:click={(e) => handleDeleteGroup(group, e)}
 												title="Delete group"
+												aria-label={`Delete group "${group.name}"`}
 											>
 												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 													<path
@@ -648,12 +757,13 @@
 															if (e.key === 'Escape') cancelRename();
 														}}
 														class="rename-input"
-														autofocus
+														use:focusOnMount
 													/>
 													<button
 														class="action-btn confirm"
 														on:click={() => confirmRename(view.id)}
 														title="Save"
+														aria-label="Save name"
 													>
 														<svg
 															viewBox="0 0 24 24"
@@ -669,7 +779,12 @@
 															/>
 														</svg>
 													</button>
-													<button class="action-btn cancel" on:click={cancelRename} title="Cancel">
+													<button
+														class="action-btn cancel"
+														on:click={cancelRename}
+														title="Cancel"
+														aria-label="Cancel rename"
+													>
 														<svg
 															viewBox="0 0 24 24"
 															fill="none"
@@ -699,11 +814,36 @@
 													<span class="view-meta">{formatDate(view.lastUsed)}</span>
 												</button>
 												<div class="action-buttons">
+													{#if hasStoreGroups}
+														<button
+															id={moveButtonId(view.id)}
+															class="action-btn"
+															on:click={(e) => toggleMoveMenu(view, e)}
+															aria-expanded={moveMenuFor === view.id}
+															aria-controls={`${moveButtonId(view.id)}-menu`}
+															title="Move to group"
+															aria-label={`Move "${view.name}" to group`}
+														>
+															<svg
+																viewBox="0 0 24 24"
+																fill="none"
+																stroke="currentColor"
+																class="icon-xs"
+																><path
+																	stroke-linecap="round"
+																	stroke-linejoin="round"
+																	stroke-width="2"
+																	d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm9 3v6m0 0l-3-3m3 3l3-3"
+																/></svg
+															>
+														</button>
+													{/if}
 													<button
 														class="action-btn"
 														class:pinned={pinnedViewIds.includes(view.id)}
 														on:click={(e) => handleTogglePin(view, e)}
 														title={pinnedViewIds.includes(view.id) ? 'Unpin' : 'Pin'}
+														aria-label={`${pinnedViewIds.includes(view.id) ? 'Unpin' : 'Pin'} "${view.name}"`}
 													>
 														<svg
 															viewBox="0 0 24 24"
@@ -718,6 +858,7 @@
 														class="action-btn"
 														on:click={(e) => startRename(view, e)}
 														title="Rename"
+														aria-label={`Rename "${view.name}"`}
 													>
 														<svg
 															viewBox="0 0 24 24"
@@ -738,6 +879,7 @@
 															class="action-btn"
 															on:click={(e) => handleSetDefault(view, e)}
 															title="Set as default"
+															aria-label={`Set "${view.name}" as default`}
 														>
 															<svg
 																viewBox="0 0 24 24"
@@ -758,6 +900,7 @@
 														class="action-btn delete"
 														on:click={(e) => handleDelete(view.id, e)}
 														title="Delete"
+														aria-label={`Delete "${view.name}"`}
 													>
 														<svg
 															viewBox="0 0 24 24"
@@ -773,6 +916,33 @@
 															/>
 														</svg>
 													</button>
+												</div>
+											{/if}
+											{#if moveMenuFor === view.id}
+												<div
+													id={`${moveButtonId(view.id)}-menu`}
+													class="move-menu"
+													role="group"
+													aria-label={`Move "${view.name}" to`}
+												>
+													{#each sortedGroups.filter((g) => g.id !== view.groupId) as target (target.id)}
+														<button
+															type="button"
+															class="move-target"
+															on:click={() => moveTo(view, target.id)}
+														>
+															{target.name}
+														</button>
+													{/each}
+													{#if view.groupId}
+														<button
+															type="button"
+															class="move-target"
+															on:click={() => moveTo(view, null)}
+														>
+															Ungrouped
+														</button>
+													{/if}
 												</div>
 											{/if}
 										</li>
@@ -819,12 +989,13 @@
 													if (e.key === 'Escape') cancelRename();
 												}}
 												class="rename-input"
-												autofocus
+												use:focusOnMount
 											/>
 											<button
 												class="action-btn confirm"
 												on:click={() => confirmRename(view.id)}
 												title="Save"
+												aria-label="Save name"
 											>
 												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 													<path
@@ -835,7 +1006,12 @@
 													/>
 												</svg>
 											</button>
-											<button class="action-btn cancel" on:click={cancelRename} title="Cancel">
+											<button
+												class="action-btn cancel"
+												on:click={cancelRename}
+												title="Cancel"
+												aria-label="Cancel rename"
+											>
 												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 													<path
 														stroke-linecap="round"
@@ -860,11 +1036,32 @@
 											<span class="view-meta">{formatDate(view.lastUsed)}</span>
 										</button>
 										<div class="action-buttons">
+											{#if hasStoreGroups}
+												<button
+													id={moveButtonId(view.id)}
+													class="action-btn"
+													on:click={(e) => toggleMoveMenu(view, e)}
+													aria-expanded={moveMenuFor === view.id}
+													aria-controls={`${moveButtonId(view.id)}-menu`}
+													title="Move to group"
+													aria-label={`Move "${view.name}" to group`}
+												>
+													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs"
+														><path
+															stroke-linecap="round"
+															stroke-linejoin="round"
+															stroke-width="2"
+															d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm9 3v6m0 0l-3-3m3 3l3-3"
+														/></svg
+													>
+												</button>
+											{/if}
 											<button
 												class="action-btn"
 												class:pinned={pinnedViewIds.includes(view.id)}
 												on:click={(e) => handleTogglePin(view, e)}
 												title={pinnedViewIds.includes(view.id) ? 'Unpin' : 'Pin'}
+												aria-label={`${pinnedViewIds.includes(view.id) ? 'Unpin' : 'Pin'} "${view.name}"`}
 											>
 												<svg
 													viewBox="0 0 24 24"
@@ -879,6 +1076,7 @@
 												class="action-btn"
 												on:click={(e) => startRename(view, e)}
 												title="Rename"
+												aria-label={`Rename "${view.name}"`}
 											>
 												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 													<path
@@ -894,6 +1092,7 @@
 													class="action-btn"
 													on:click={(e) => handleSetDefault(view, e)}
 													title="Set as default"
+													aria-label={`Set "${view.name}" as default`}
 												>
 													<svg
 														viewBox="0 0 24 24"
@@ -914,6 +1113,7 @@
 												class="action-btn delete"
 												on:click={(e) => handleDelete(view.id, e)}
 												title="Delete"
+												aria-label={`Delete "${view.name}"`}
 											>
 												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="icon-xs">
 													<path
@@ -924,6 +1124,33 @@
 													/>
 												</svg>
 											</button>
+										</div>
+									{/if}
+									{#if moveMenuFor === view.id}
+										<div
+											id={`${moveButtonId(view.id)}-menu`}
+											class="move-menu"
+											role="group"
+											aria-label={`Move "${view.name}" to`}
+										>
+											{#each sortedGroups.filter((g) => g.id !== view.groupId) as target (target.id)}
+												<button
+													type="button"
+													class="move-target"
+													on:click={() => moveTo(view, target.id)}
+												>
+													{target.name}
+												</button>
+											{/each}
+											{#if view.groupId}
+												<button
+													type="button"
+													class="move-target"
+													on:click={() => moveTo(view, null)}
+												>
+													Ungrouped
+												</button>
+											{/if}
 										</div>
 									{/if}
 								</li>
@@ -950,13 +1177,69 @@
 {/if}
 
 <style>
+	.group-toggle {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		align-items: center;
+		gap: 0.375rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.action-btn:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+
+	.view-item {
+		position: relative;
+	}
+
+	.move-menu {
+		position: absolute;
+		right: 0.25rem;
+		top: 100%;
+		z-index: 10;
+		display: flex;
+		flex-direction: column;
+		min-width: 9rem;
+		padding: 0.25rem;
+		background: var(--sidebar-bg, #fff);
+		border: 1px solid var(--sidebar-border, #e5e7eb);
+		border-radius: 0.375rem;
+		box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+	}
+
+	.move-target {
+		padding: 0.375rem 0.5rem;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: 0.8125rem;
+		text-align: left;
+		border-radius: 0.25rem;
+		cursor: pointer;
+	}
+
+	.move-target:hover,
+	.move-target:focus-visible {
+		background: var(--hover-bg, #f3f4f6);
+	}
+
 	.sidebar-error {
 		margin: 0;
 		padding: 0.5rem 0.75rem;
 		font-size: 0.8125rem;
-		color: var(--view-sidebar-error-color, #991b1b);
-		background: var(--view-sidebar-error-bg, #fef2f2);
-		border-bottom: 1px solid var(--view-sidebar-error-border, #fecaca);
+		color: var(--error-color, #991b1b);
+		background: var(--error-bg, #fef2f2);
+		border-bottom: 1px solid var(--error-border, #fecaca);
 	}
 
 	.view-sidebar {
@@ -1132,15 +1415,15 @@
 		background: var(--hover-bg, rgba(0, 0, 0, 0.04));
 	}
 
-	.group-header[draggable='true'] {
+	.group-toggle[draggable='true'] {
 		cursor: grab;
 	}
 
-	.group-header[draggable='true']:active {
+	.group-toggle[draggable='true']:active {
 		cursor: grabbing;
 	}
 
-	.group-header[role='button'] {
+	.group-header {
 		user-select: none;
 	}
 
@@ -1175,11 +1458,13 @@
 		margin-left: auto;
 	}
 
-	.group-header:hover .group-actions {
+	.group-header:hover .group-actions,
+	.group-header:focus-within .group-actions {
 		display: flex;
 	}
 
-	.group-header:hover .group-count {
+	.group-header:hover .group-count,
+	.group-header:focus-within .group-count {
 		display: none;
 	}
 
@@ -1277,7 +1562,8 @@
 		flex-shrink: 0;
 	}
 
-	.view-item:hover .action-buttons {
+	.view-item:hover .action-buttons,
+	.view-item:focus-within .action-buttons {
 		display: flex;
 	}
 

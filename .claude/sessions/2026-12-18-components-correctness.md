@@ -23,7 +23,7 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 - ✅ **Fix:** SaveViewModal: double save, store errors, dialog focus, ids, textarea, failed store (Designs 1, 7); C1–C5 and C20 (modal) green
 - ✅ **Fix:** ViewSelector: `viewSelected` guard, keyboard model, selection by id, keyed lists, names, errors, duplicate names, failed store (Designs 2, 7); C6–C10 and C20 (selector) green
 - ✅ **Fix:** ViewSidebar state: `gridId` on the bundle and the fake, count, per-grid reactive `storageKey`, errors and refusals, fallback groups, `viewSelected` guard, failed store (Designs 3, 7); C11–C14, C17–C19 and C20 (sidebar) green
-- ⬜ **Fix:** ViewSidebar keyboard: group toggle button, focus-within actions, Move to group, Move up/down, names, `focusOnMount` (Design 4); C15–C16 green
+- ✅ **Fix:** ViewSidebar keyboard: group toggle button, focus-within actions, Move to group, Move up/down, names, `focusOnMount` (Design 4); C15–C16 green
 - ⬜ **Fix:** debt: demo lint, unused imports, S0 overrides removed (Design 5)
 - ⬜ **Fix:** docs: the components and Store API skills, README, CLAUDE.md, CHANGELOG (Design 6)
 - ⬜ **Verify:** the profile's five checks, the pass-rule greps and the demo pass
@@ -95,6 +95,12 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 - **C19:** a refused view rename showed no message, and its rejection went unhandled.
 - **C20 (sidebar):** no message was shown for a failed store.
 - **C18:** green before the fix, by design: those events already carried their documented details. It guards them from now on.
+
+**Todo 4 (ViewSidebar keyboard):**
+- **C15:** no `button` with `aria-expanded` in the group header (it was a `role="button"` div). The test stops there, so the Enter-on-Rename check ran only after the fix.
+- **C16:** there was no "Move to group" button.
+- **Drag handlers moved** from the header div to the toggle button, because a div with drag handlers needs an ARIA role (svelte-check). So C19's reorder drag now starts at `.group-toggle`, not `.group-header`.
+- **svelte-check** is at 0 warnings, down from 10.
 
 ## Findings
 
