@@ -21,7 +21,7 @@ The S1 review found behaviour and accessibility bugs in `ViewSelector`, `ViewSid
 Each fix todo reproduces first: it writes its cases, runs them, records the red reasons here, then fixes.
 
 - ✅ **Fix:** SaveViewModal: double save, store errors, dialog focus, ids, textarea, failed store (Designs 1, 7); C1–C5 and C20 (modal) green
-- ⬜ **Fix:** ViewSelector: `viewSelected` guard, keyboard model, selection by id, keyed lists, names, errors, duplicate names, failed store (Designs 2, 7); C6–C10 and C20 (selector) green
+- ✅ **Fix:** ViewSelector: `viewSelected` guard, keyboard model, selection by id, keyed lists, names, errors, duplicate names, failed store (Designs 2, 7); C6–C10 and C20 (selector) green
 - ⬜ **Fix:** ViewSidebar state: `gridId` on the bundle and the fake, count, per-grid reactive `storageKey`, errors and refusals, fallback groups, `viewSelected` guard, failed store (Designs 3, 7); C11–C14, C17–C19 and C20 (sidebar) green
 - ⬜ **Fix:** ViewSidebar keyboard: group toggle button, focus-within actions, Move to group, Move up/down, names, `focusOnMount` (Design 4); C15–C16 green
 - ⬜ **Fix:** debt: demo lint, unused imports, S0 overrides removed (Design 5)
@@ -77,6 +77,14 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 - **C4:** focus stayed on the opener (`autofocus` did nothing when the modal opened later).
 - **C5:** only one input was found by its label, because both modals used `id="view-name"`.
 - **C20 (modal):** no message was shown for a failed store.
+
+**Todo 2 (ViewSelector):**
+- **C6:** opening left focus on the body, so the search input had no focus. The test stops at its first assertion, so the `viewSelected` guard part wasn't reached before the fix; it passes after.
+- **C7:** Enter on a focused Delete button loaded the highlighted view (`load` called once).
+- **C8:** after the re-sort the highlight was on B, not on the renamed Z.
+- **C9:** the trigger had no `aria-expanded`.
+- **C10:** the copy of a 98-character name was 105 characters.
+- **C20 (selector):** no message was shown for a failed store.
 
 ## Findings
 
