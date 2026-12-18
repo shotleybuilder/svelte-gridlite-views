@@ -25,9 +25,45 @@ import * as viewDb from "../db/views.js";
 import { rowToGroup } from "../db/groups.js";
 import * as groupDb from "../db/groups.js";
 import { runViewMigrations } from "../db/migrations.js";
+import { VIEW_LIMIT, NAME_MAX, DESCRIPTION_MAX } from "../db/limits.js";
 
-const VIEW_LIMIT = 50;
-const GROUP_LIMIT = 20;
+// ─── Validation (the db layer enforces counts and name uniqueness) ──
+
+function viewName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("View name is required");
+  if (trimmed.length > NAME_MAX) {
+    throw new Error(`View name must be ${NAME_MAX} characters or less`);
+  }
+  return trimmed;
+}
+
+function checkDescription(description: string | undefined): void {
+  if (
+    description !== undefined &&
+    description.trim().length > DESCRIPTION_MAX
+  ) {
+    throw new Error(
+      `Description must be ${DESCRIPTION_MAX} characters or less`,
+    );
+  }
+}
+
+function groupName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Group name is required");
+  if (trimmed.length > NAME_MAX) {
+    throw new Error(`Group name must be ${NAME_MAX} characters or less`);
+  }
+  return trimmed;
+}
+
+/** Map the groups table's UNIQUE (grid_id, name) violation to a clear error. */
+function groupNameTaken(err: unknown, name: string): unknown {
+  return (err as { code?: string } | null)?.code === "23505"
+    ? new Error(`A group named "${name}" already exists`)
+    : err;
+}
 
 /**
  * Initialize the view management system for a specific grid.
@@ -124,7 +160,9 @@ export function initViewStore(
 
   const actions: ViewActions = {
     async save(input: SavedViewInput): Promise<SavedView> {
-      const view = await viewDb.saveView(db, gridId, input);
+      const name = viewName(input.name);
+      checkDescription(input.description);
+      const view = await viewDb.saveView(db, gridId, { ...input, name });
       console.log("[svelte-gridlite-views] Saved view:", view.name, view.id);
       return view;
     },
@@ -145,7 +183,10 @@ export function initViewStore(
     },
 
     async update(id: string, updates): Promise<void> {
-      await viewDb.updateView(db, gridId, id, updates);
+      const checked = { ...updates };
+      if (checked.name !== undefined) checked.name = viewName(checked.name);
+      checkDescription(checked.description);
+      await viewDb.updateView(db, gridId, id, checked);
       activeViewModified.set(false);
       console.log("[svelte-gridlite-views] Updated view:", id);
     },
@@ -162,7 +203,7 @@ export function initViewStore(
     },
 
     async rename(id: string, newName: string): Promise<void> {
-      await viewDb.updateView(db, gridId, id, { name: newName });
+      await viewDb.updateView(db, gridId, id, { name: viewName(newName) });
       console.log("[svelte-gridlite-views] Renamed view:", id, "→", newName);
     },
 
@@ -216,17 +257,13 @@ export function initViewStore(
 
   const groupActions: GroupActions = {
     async createGroup(input: ViewGroupInput): Promise<ViewGroup> {
-      const count = await groupDb.getGroupCount(db, gridId);
-      if (count >= GROUP_LIMIT) {
-        throw new Error(`Group limit reached (${GROUP_LIMIT} groups per grid)`);
+      const name = groupName(input.name);
+      let group: ViewGroup;
+      try {
+        group = await groupDb.createGroup(db, gridId, { ...input, name });
+      } catch (err) {
+        throw groupNameTaken(err, name);
       }
-      if (!input.name.trim()) {
-        throw new Error("Group name is required");
-      }
-      if (input.name.length > 100) {
-        throw new Error("Group name must be 100 characters or less");
-      }
-      const group = await groupDb.createGroup(db, gridId, input);
       console.log(
         "[svelte-gridlite-views] Created group:",
         group.name,
@@ -236,11 +273,13 @@ export function initViewStore(
     },
 
     async renameGroup(id: string, newName: string): Promise<void> {
-      if (!newName.trim()) throw new Error("Group name is required");
-      if (newName.length > 100)
-        throw new Error("Group name must be 100 characters or less");
-      await groupDb.renameGroup(db, gridId, id, newName);
-      console.log("[svelte-gridlite-views] Renamed group:", id, "→", newName);
+      const name = groupName(newName);
+      try {
+        await groupDb.renameGroup(db, gridId, id, name);
+      } catch (err) {
+        throw groupNameTaken(err, name);
+      }
+      console.log("[svelte-gridlite-views] Renamed group:", id, "→", name);
     },
 
     async updateGroupIcon(id: string, icon: string | null): Promise<void> {

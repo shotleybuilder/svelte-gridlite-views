@@ -7,6 +7,7 @@
 
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type { ViewGroup, ViewGroupRow, ViewGroupInput } from "../types.js";
+import { GROUP_LIMIT } from "./limits.js";
 
 // ─── Row ↔ Domain mapping ─────────────────────────────────────────
 
@@ -32,18 +33,19 @@ export async function createGroup(
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  // Get next sort_order for this grid
-  const orderResult = await db.query<{ max_order: number | null }>(
-    `SELECT MAX(sort_order) as max_order FROM _gridlite_view_groups WHERE grid_id = $1`,
-    [gridId],
-  );
-  const nextOrder = (orderResult.rows[0]?.max_order ?? -1) + 1;
-
-  await db.query(
+  // One statement: the count check, the next sort_order and the insert, so
+  // concurrent calls can't pass the limit or share a sort_order.
+  const inserted = await db.query(
     `INSERT INTO _gridlite_view_groups (id, grid_id, name, icon, sort_order, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
-    [id, gridId, input.name, input.icon ?? null, nextOrder, now],
+		 SELECT $1, $2, $3, $4,
+		        COALESCE((SELECT MAX(sort_order) FROM _gridlite_view_groups WHERE grid_id = $2), -1) + 1,
+		        $5::timestamp, $5::timestamp
+		 WHERE (SELECT COUNT(*) FROM _gridlite_view_groups WHERE grid_id = $2) < $6`,
+    [id, gridId, input.name, input.icon ?? null, now, GROUP_LIMIT],
   );
+  if (!inserted.affectedRows) {
+    throw new Error(`Group limit reached (${GROUP_LIMIT} groups per grid)`);
+  }
 
   const result = await db.query<ViewGroupRow>(
     `SELECT * FROM _gridlite_view_groups WHERE grid_id = $1 AND id = $2`,

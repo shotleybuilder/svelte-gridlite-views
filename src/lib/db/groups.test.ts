@@ -118,3 +118,29 @@ describe("groups are scoped by grid", () => {
     expect((await loadView(db, "h", view.id))?.groupId).toBeUndefined();
   });
 });
+
+// #11 (S1 Findings 4, 6): the group limit and sort order hold under
+// concurrent calls, and a reorder is all-or-nothing.
+describe("groups under concurrency", () => {
+  it("T13 two concurrent createGroup at 19 leave exactly 20, in contiguous order", async () => {
+    for (let i = 0; i < 19; i++) {
+      await createGroup(db, "g", { name: `G${i}` });
+    }
+    const results = await Promise.allSettled([
+      createGroup(db, "g", { name: "A" }),
+      createGroup(db, "g", { name: "B" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r) => r.status === "rejected");
+    expect((rejected as PromiseRejectedResult).reason.message).toBe(
+      "Group limit reached (20 groups per grid)",
+    );
+    expect(await getGroupCount(db, "g")).toBe(20);
+    const r = await db.query<{ sort_order: number }>(
+      `SELECT sort_order FROM _gridlite_view_groups WHERE grid_id = 'g' ORDER BY sort_order`,
+    );
+    expect(r.rows.map((x) => x.sort_order)).toEqual(
+      Array.from({ length: 20 }, (_, i) => i),
+    );
+  });
+});

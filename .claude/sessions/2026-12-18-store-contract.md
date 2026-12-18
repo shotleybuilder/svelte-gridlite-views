@@ -26,8 +26,8 @@ The S1 review found that the view store doesn't keep the contract its docs promi
 
 ## Todo
 
-- ⬜ Reproduce: write T1–T20 into their files (`view-store.test.ts`, `views.test.ts`, `groups.test.ts`, new `timestamps.test.ts`), run them and record why each is red; then stash every test except the current fix's (the hook runs the whole suite)
-- ⬜ Fix: limits, names and errors (Design 1) in `limits.ts`, `views.ts`, `groups.ts` and `view-store.ts`; T1–T14 green
+- ✅ Reproduce: write T1–T20 into their files (`view-store.test.ts`, `views.test.ts`, `groups.test.ts`, new `timestamps.test.ts`), run them and record why each is red; then stash every test except the current fix's (the hook runs the whole suite)
+- ✅ Fix: limits, names and errors (Design 1) in `limits.ts`, `views.ts`, `groups.ts` and `view-store.ts`; T1–T14 green
 - ⬜ Fix: init, destroy and the `error` store (Design 2) in `view-store.ts`, `types.ts` and `fake-store.ts`; T20 green, with the existing failed-init test extended
 - ⬜ Fix: `setDefaultView` and `reorderGroups` as single statements (Design 3) in `views.ts` and `groups.ts`; T17–T19 green, and "keeps one default per grid" still green
 - ⬜ Fix: timestamps and row types (Design 4) in `views.ts`, `groups.ts`, `view-store.ts` and `types.ts`; T15–T16 green
@@ -68,6 +68,25 @@ The S1 review found that the view store doesn't keep the contract its docs promi
 
 - ✅ S1 review (`2026-12-18-full-code-review`)
 - ✅ R1 patch (`2026-12-18-kit-compat-patch`, 0.2.2)
+
+## Reproduce (todo 1): why each test was red, before any fix
+
+- **T1, T9:** the store resolved where it should refuse.
+- **T2, T14:** names came back untrimmed (`'  Mine  '`).
+- **T3, T4:** a 51st view or a duplicate saved.
+- **T5, T6, T13:** 2 of 2 concurrent calls fulfilled.
+- **T7, T8:** a duplicate rename and an unknown id resolved.
+- **T17:** another grid's id resolved.
+- **T18:** two defaults.
+- **T19:** a mixed order `[2,1,2]`.
+- **T12, T15:** `typeof` `object`, not `string`.
+- **T16:** `2026-12-18T15:00:00Z` for a 10:00 UTC wall clock (5 h out under `TZ=America/New_York`; the test's `beforeAll` checks the zone took effect).
+- **T20a:** the live query started after `destroy()`.
+- **T20b:** the save's `INSERT` reached PGLite before the migrations' `ADD COLUMN`s on a kit-created table. On a fresh database it passed, because the first `CREATE TABLE` already makes every column, so the test now starts from a kit-created table.
+- **T20c, T20d:** `error` was undefined.
+- **T10, T11:** green before any fix, by design. They guard that stored rows which break the new rules stay usable; red-first can't apply. The plan's pass rule 1 ("each seen red") excepts them.
+
+The tests are kept as blocks outside the repo and added with each fix: T1–T11, T13, T14 with fix 2; T20 with fix 3; T17–T19 with fix 4; T12, T15, T16 with fix 5.
 
 ## Parking list
 

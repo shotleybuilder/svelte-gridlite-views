@@ -169,3 +169,102 @@ describe("views are scoped by grid", () => {
     expect((await row("h")).is_default).toBe(false);
   });
 });
+
+// #11 (S1 Findings 4, 6): limits and name uniqueness are enforced atomically
+// in the db layer; stored rows that break the rules stay usable.
+describe("limits and names (db layer)", () => {
+  async function fill(gridId: string, n: number) {
+    for (let i = 0; i < n; i++) {
+      await saveView(db, gridId, { name: `v${i}`, config: config() });
+    }
+  }
+
+  it("T3 refuses a 51st view in a grid, while another grid still saves", async () => {
+    await fill("g", 50);
+    await expect(
+      saveView(db, "g", { name: "extra", config: config() }),
+    ).rejects.toThrow("View limit reached (50 views per grid)");
+    expect(await getViewCount(db, "g")).toBe(50);
+    await saveView(db, "h", { name: "extra", config: config() });
+    expect(await getViewCount(db, "h")).toBe(1);
+  });
+
+  it("T4 refuses a duplicate name in a grid, while another grid takes it", async () => {
+    await saveView(db, "g", { name: "x", config: config() });
+    await expect(
+      saveView(db, "g", { name: "x", config: config() }),
+    ).rejects.toThrow('A view named "x" already exists');
+    await saveView(db, "h", { name: "x", config: config() });
+    expect(await getViewCount(db, "g")).toBe(1);
+    expect(await getViewCount(db, "h")).toBe(1);
+  });
+
+  it("T5 two concurrent saves at 49 views leave exactly 50", async () => {
+    await fill("g", 49);
+    const results = await Promise.allSettled([
+      saveView(db, "g", { name: "a", config: config() }),
+      saveView(db, "g", { name: "b", config: config() }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r) => r.status === "rejected");
+    expect((rejected as PromiseRejectedResult).reason.message).toBe(
+      "View limit reached (50 views per grid)",
+    );
+    expect(await getViewCount(db, "g")).toBe(50);
+  });
+
+  it("T6 two concurrent saves of the same name leave one", async () => {
+    const results = await Promise.allSettled([
+      saveView(db, "g", { name: "same", config: config() }),
+      saveView(db, "g", { name: "same", config: config() }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r) => r.status === "rejected");
+    expect((rejected as PromiseRejectedResult).reason.message).toBe(
+      'A view named "same" already exists',
+    );
+    expect(await getViewCount(db, "g")).toBe(1);
+  });
+
+  it("T7 refuses a rename to another view's name; its own name passes", async () => {
+    const a = await saveView(db, "g", { name: "x", config: config() });
+    const b = await saveView(db, "g", { name: "y", config: config() });
+    await expect(updateView(db, "g", b.id, { name: "x" })).rejects.toThrow(
+      'A view named "x" already exists',
+    );
+    expect((await loadView(db, "g", b.id))?.name).toBe("y");
+    await updateView(db, "g", a.id, {
+      name: "x",
+      config: config({ pageSize: 7 }),
+    });
+    expect((await loadView(db, "g", a.id))?.config.pageSize).toBe(7);
+  });
+
+  it("T8 an update of an unknown id throws; an empty update stays a no-op", async () => {
+    await expect(updateView(db, "g", "nope", { name: "z" })).rejects.toThrow(
+      "View not found in this grid",
+    );
+    await expect(updateView(db, "g", "nope", {})).resolves.toBeUndefined();
+  });
+
+  it("T10 two stored views with the same name both take a config-only update", async () => {
+    await db.query(
+      `INSERT INTO _gridlite_views (id, grid_id, name) VALUES ('d1', 'g', 'dup'), ('d2', 'g', 'dup')`,
+    );
+    await updateView(db, "g", "d1", { config: config({ pageSize: 5 }) });
+    await updateView(db, "g", "d2", { config: config({ pageSize: 6 }) });
+    expect((await loadView(db, "g", "d1"))?.config.pageSize).toBe(5);
+    expect((await loadView(db, "g", "d2"))?.config.pageSize).toBe(6);
+  });
+
+  it("T11 a stored 120-char name loads and takes a config-only update", async () => {
+    const long = "x".repeat(120);
+    await db.query(
+      `INSERT INTO _gridlite_views (id, grid_id, name) VALUES ('long', 'g', $1)`,
+      [long],
+    );
+    expect((await loadView(db, "g", "long"))?.name).toBe(long);
+    await updateView(db, "g", "long", { config: config({ pageSize: 9 }) });
+    expect((await loadView(db, "g", "long"))?.config.pageSize).toBe(9);
+  });
+});

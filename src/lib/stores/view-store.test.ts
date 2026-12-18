@@ -107,3 +107,74 @@ describe("initViewStore", () => {
     await store.destroy();
   });
 });
+
+// #11 (S1 Finding 4): the store trims names and enforces the lengths.
+describe("store validation", () => {
+  it("T1 save refuses an empty name, a 101-char name and a 501-char description", async () => {
+    const store = initViewStore(db, "g");
+    await store.actions.waitForReady();
+    await expect(
+      store.actions.save({ name: "   ", config: config() }),
+    ).rejects.toThrow("View name is required");
+    await expect(
+      store.actions.save({ name: "x".repeat(101), config: config() }),
+    ).rejects.toThrow("View name must be 100 characters or less");
+    await expect(
+      store.actions.save({
+        name: "ok",
+        description: "d".repeat(501),
+        config: config(),
+      }),
+    ).rejects.toThrow("Description must be 500 characters or less");
+    await store.destroy();
+  });
+
+  it("T2 save trims the name and stores an empty description as none", async () => {
+    const store = initViewStore(db, "g");
+    await store.actions.waitForReady();
+    const v = await store.actions.save({
+      name: "  Mine  ",
+      description: "",
+      config: config(),
+    });
+    expect(v.name).toBe("Mine");
+    expect(v.description).toBeUndefined();
+    await store.destroy();
+  });
+
+  it("T9 rename and update refuse a 101-char name and an empty name", async () => {
+    const store = initViewStore(db, "g");
+    await store.actions.waitForReady();
+    const v = await store.actions.save({ name: "Mine", config: config() });
+    await expect(store.actions.rename(v.id, "x".repeat(101))).rejects.toThrow(
+      "View name must be 100 characters or less",
+    );
+    await expect(store.actions.rename(v.id, "  ")).rejects.toThrow(
+      "View name is required",
+    );
+    await expect(
+      store.actions.update(v.id, { name: "x".repeat(101) }),
+    ).rejects.toThrow("View name must be 100 characters or less");
+    await expect(store.actions.update(v.id, { name: "" })).rejects.toThrow(
+      "View name is required",
+    );
+    await store.destroy();
+  });
+
+  it("T14 groups: names are trimmed and duplicates refused by name", async () => {
+    const store = initViewStore(db, "g");
+    await store.actions.waitForReady();
+    const team = await store.groupActions.createGroup({ name: "  Team  " });
+    expect(team.name).toBe("Team");
+    await expect(
+      store.groupActions.createGroup({ name: "Team" }),
+    ).rejects.toThrow('A group named "Team" already exists');
+    const other = await store.groupActions.createGroup({ name: "Other" });
+    await expect(
+      store.groupActions.renameGroup(other.id, " Team "),
+    ).rejects.toThrow('A group named "Team" already exists');
+    await store.groupActions.renameGroup(other.id, "  Renamed ");
+    expect(await store.groupActions.groupNameExists("Renamed")).toBe(true);
+    await store.destroy();
+  });
+});

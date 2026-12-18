@@ -7,6 +7,7 @@
 
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type { SavedView, SavedViewInput, ViewRow } from "../types.js";
+import { VIEW_LIMIT } from "./limits.js";
 
 // ─── Row ↔ Domain mapping ─────────────────────────────────────────
 
@@ -52,6 +53,12 @@ export function rowToView(row: ViewRow): SavedView {
 
 // ─── CRUD ─────────────────────────────────────────────────────────
 
+/**
+ * Insert a view. One statement checks the grid's view count and name
+ * uniqueness and inserts, so concurrent saves can't pass the limit or
+ * duplicate a name. Throws "View limit reached (50 views per grid)" or
+ * 'A view named "<name>" already exists'. Lengths are the store's to check.
+ */
 export async function saveView(
   db: PGliteWithLive,
   gridId: string,
@@ -60,17 +67,23 @@ export async function saveView(
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  await db.query(
+  const inserted = await db.query(
     `INSERT INTO _gridlite_views
 			(id, grid_id, name, description, filters, filter_logic, sorting,
 			 grouping, column_visibility, column_order, column_widths, page_size,
 			 original_query, is_default, usage_count, last_used, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, FALSE, 0, $14, $14, $14)`,
+		 SELECT $1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb,
+		        $10::jsonb, $11::jsonb, $12::int, $13, FALSE, 0,
+		        $14::timestamp, $14::timestamp, $14::timestamp
+		 WHERE (SELECT COUNT(*) FROM _gridlite_views WHERE grid_id = $2) < $15
+		   AND NOT EXISTS (
+		     SELECT 1 FROM _gridlite_views WHERE grid_id = $2 AND name = $3
+		   )`,
     [
       id,
       gridId,
       input.name,
-      input.description ?? null,
+      input.description?.trim() || null,
       JSON.stringify(input.config.filters),
       input.config.filterLogic ?? "and",
       JSON.stringify(input.config.sorting ?? []),
@@ -81,8 +94,18 @@ export async function saveView(
       input.config.pageSize ?? null,
       input.originalQuery ?? null,
       now,
+      VIEW_LIMIT,
     ],
   );
+
+  if (!inserted.affectedRows) {
+    const count = await getViewCount(db, gridId);
+    throw new Error(
+      count >= VIEW_LIMIT
+        ? `View limit reached (${VIEW_LIMIT} views per grid)`
+        : `A view named "${input.name}" already exists`,
+    );
+  }
 
   const result = await db.query<ViewRow>(
     `SELECT * FROM _gridlite_views WHERE grid_id = $1 AND id = $2`,
@@ -136,7 +159,7 @@ export async function updateView(
   }
   if (updates.description !== undefined) {
     setClauses.push(`description = $${paramIndex++}`);
-    params.push(updates.description);
+    params.push(updates.description?.trim() || null);
   }
   if (updates.originalQuery !== undefined) {
     setClauses.push(`original_query = $${paramIndex++}`);
@@ -164,12 +187,40 @@ export async function updateView(
   if (setClauses.length === 0) return;
 
   setClauses.push(`updated_at = CURRENT_TIMESTAMP`);
+  const gridParam = paramIndex++;
+  const idParam = paramIndex++;
   params.push(gridId, id);
 
-  await db.query(
-    `UPDATE _gridlite_views SET ${setClauses.join(", ")} WHERE grid_id = $${paramIndex} AND id = $${paramIndex + 1}`,
+  // A new name must not belong to another view in the grid; resending the
+  // view's own name always passes (rows stored before 0.3 may share names).
+  let nameCheck = "";
+  if (updates.name !== undefined) {
+    const nameParam = paramIndex++;
+    params.push(updates.name);
+    nameCheck = ` AND (name = $${nameParam} OR NOT EXISTS (
+		  SELECT 1 FROM _gridlite_views other
+		  WHERE other.grid_id = $${gridParam} AND other.id <> $${idParam}
+		    AND other.name = $${nameParam}
+		))`;
+  }
+
+  const result = await db.query(
+    `UPDATE _gridlite_views SET ${setClauses.join(", ")}
+		 WHERE grid_id = $${gridParam} AND id = $${idParam}${nameCheck}`,
     params,
   );
+
+  if (!result.affectedRows) {
+    const exists = await db.query(
+      `SELECT 1 FROM _gridlite_views WHERE grid_id = $1 AND id = $2`,
+      [gridId, id],
+    );
+    throw new Error(
+      exists.rows.length === 0
+        ? "View not found in this grid"
+        : `A view named "${updates.name}" already exists`,
+    );
+  }
 }
 
 export async function deleteView(
