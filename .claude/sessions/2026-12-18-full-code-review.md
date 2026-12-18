@@ -22,8 +22,8 @@ sgv 0.2.1 has never been reviewed as a whole, and it is about to take the #6 sto
 - ✅ Review: chunk B, components: `components/*.svelte` and their component tests (`sertantai:code-reviewer`)
 - ✅ Review: chunk C, the API contract: skills docs, README and CLAUDE.md against `index.ts`/`types.ts`, and the demo as a consumer (`sertantai:code-reviewer`)
 - ✅ Triage: reviewer findings plus S0 Findings 3 and 5 into the Findings table (Take/Contest, destination); stop for Jason on Contests and API or table changes
-- ⬜ Triage: Takes as GitHub issues grouped into pending session docs; add Takes to the kit-compat patch where they belong (issues: Jason's go)
-- ⬜ Track: reshape `.claude/versions/v0.3.md` into releases (0.2.2 R1, 0.3.0 with #6 and #5, 1.0 criteria), with GitHub milestones (Jason's go)
+- ✅ Triage: Takes as GitHub issues grouped into pending session docs; add Takes to the kit-compat patch where they belong (issues: Jason's go)
+- ✅ Track: reshape `.claude/versions/v0.3.md` into releases (0.2.2 R1, 0.3.0 with #6 and #5, 1.0 criteria), with GitHub milestones (Jason's go)
 - ⬜ Close: `/sertantai:session-close`
 
 ## Pass rule (fixed)
@@ -85,6 +85,8 @@ Answer (Jason, 2026-12-18): A: convert to ISO strings in the mappers; the type s
 - **Components** (new, `2026-12-18-components-correctness`): Findings 9, 11, 12, 13, 14, 15, 22.
 - **#5** (theme tokens): Finding 10.
 - **#6**: drops the raw db exports (Decision 1, 0.3.0).
+
+Filed 2026-12-18 on Jason's go: #7 (Findings 1, 3), #8 (2), #9 (16, 19, 20), #10 (18) in milestone 0.2.2; #11 (4–8, 17, 21) and #12 (9, 11–15, 22) in milestone 0.3.0; comments on #5 (Finding 10) and #6 (Decision 1). #2 is in 0.2.2, and #5 and #6 are in 0.3.0. Milestone 1.0 is created but empty.
 
 ## Findings
 

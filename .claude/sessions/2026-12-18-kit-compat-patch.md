@@ -4,6 +4,7 @@ type: bugfix
 status: pending
 opened: 2026-12-18
 version: "0.3"
+issue: "#7, #8, #9, #10"
 depends_on:
   - 2026-12-18-devkit-tooling-baseline
 ---

@@ -4,6 +4,7 @@ type: bugfix
 status: pending
 opened: 2026-12-18
 version: "0.3"
+issue: "#11"
 depends_on:
   - 2026-12-18-full-code-review
   - 2026-12-18-kit-compat-patch
