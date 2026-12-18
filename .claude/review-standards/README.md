@@ -5,6 +5,7 @@ The written standards a reviewer checks svelte-gridlite-views against. Each stan
 | Standard | Used by | Use on | The one rule that fails it |
 |---|---|---|---|
 | [code](code.md) | `sertantai:code-reviewer` | A diff before it is committed, or a set of files at HEAD | Code that can touch another grid's views or groups, lose or corrupt saved views consumers already hold, or put input into SQL other than as a parameter |
+| [plan](plan.md) | `sertantai:plan-reviewer` | A plan or session Todo before building | Leaves a design choice to whoever builds it |
 
 Reviews run **only when Jason directs one**.
 

@@ -1,33 +1,84 @@
 ---
 session: Store contract
 type: bugfix
-status: pending
+status: active
 opened: 2026-12-18
 version: "0.3"
+plan: .claude/plans/2026-12-18-store-contract.md   # approved 2026-12-18 (r2, after plan review)
 issue: "#11"
 depends_on:
   - 2026-12-18-full-code-review
   - 2026-12-18-kit-compat-patch
 ---
 
-# Session: Store contract (PENDING)
+# Session: Store contract (ACTIVE)
 
 ## Problem
 
-The S1 review found that the view store doesn't keep the contract its docs promise: limits are enforced only in `SaveViewModal`, `destroy()` during init leaks live queries, actions don't wait for init, two-statement writes interleave, and timestamps arrive as `Date` though typed as ISO strings. #6 reworks the store over a storage interface, so this fixes the behaviour first and pins it in tests that #6 must keep. Findings 4–8, 17 and 21 in `2026-12-18-full-code-review`.
+The S1 review found that the view store doesn't keep the contract its docs promise:
+- limits are checked only in `SaveViewModal`;
+- `destroy()` during init leaks live queries;
+- actions don't wait for init;
+- two-statement writes interleave;
+- timestamps arrive as `Date`, though typed as ISO strings. Planning found they are also wrong outside UTC, because PGLite reads the UTC wall clock as local time.
 
-## Todo (draft, set in plan mode)
+#6 rebuilds the store over a storage interface, so this fixes the behaviour first and pins it in tests #6 must keep. Findings 4–8, 17 and 21 in `2026-12-18-full-code-review`. Plan: `.claude/plans/2026-12-18-store-contract.md`, approved 2026-12-18 after a plan review (r1, triaged in the plan).
 
-- ⬜ Fix: limits (50 views, 20 groups, 100/500 chars, unique names) enforced in the store for save, update, rename and duplicate; group count and insert atomic (Finding 4)
-- ⬜ Fix: `destroy()` during init releases every live query (Finding 5)
-- ⬜ Fix: actions await init; `setDefaultView` as one statement; `reorderGroups` atomic, with `syncToFs()` after any transaction (Finding 6)
-- ⬜ Fix: timestamps converted to ISO strings in `rowToView`/`rowToGroup`; `ViewRow` JSONB types as parsed (Finding 7, Decision 3)
-- ⬜ Add: a readable `error` store (Decision 2, 0.3.0 half; an additive export)
-- ⬜ Test: a unit test for each fix above (Finding 8)
-- ⬜ Docs: skills and README say what the store enforces; drop the cascade and live-query claims; the nits (Findings 17, 21)
-- ⬜ Close
+## Todo
+
+- ⬜ Reproduce: write T1–T20 into their files (`view-store.test.ts`, `views.test.ts`, `groups.test.ts`, new `timestamps.test.ts`), run them and record why each is red; then stash every test except the current fix's (the hook runs the whole suite)
+- ⬜ Fix: limits, names and errors (Design 1) in `limits.ts`, `views.ts`, `groups.ts` and `view-store.ts`; T1–T14 green
+- ⬜ Fix: init, destroy and the `error` store (Design 2) in `view-store.ts`, `types.ts` and `fake-store.ts`; T20 green, with the existing failed-init test extended
+- ⬜ Fix: `setDefaultView` and `reorderGroups` as single statements (Design 3) in `views.ts` and `groups.ts`; T17–T19 green, and "keeps one default per grid" still green
+- ⬜ Fix: timestamps and row types (Design 4) in `views.ts`, `groups.ts`, `view-store.ts` and `types.ts`; T15–T16 green
+- ⬜ Fix: logs (Design 5) in `view-store.ts` and `migrations.ts`; docs (Design 6) in the three skills, CLAUDE.md, README, `docs/architecture-plan.md` and CHANGELOG
+- ⬜ Verify: the profile's five checks and the pass-rule greps (env: `test`)
+- ⬜ Close: push on Jason's go; #11 stays open until 0.3.0 ships with #6
+
+## Pass rule (fixed)
+
+1. T1–T20 (the plan's test table) pass, each seen red before its fix, with the reason it was red checked.
+2. `pnpm check`, `pnpm test:run`, `pnpm lint` (≤ 14 warnings), `pnpm package` and `pnpm build` pass.
+3. `grep -rn "console.log" src/lib/stores src/lib/db` finds only test files. `grep -rni "cascade" .claude/skills README.md docs` finds no claim that column state cascades. `grep -rn "won't trigger the live query" .claude/skills README.md` finds nothing.
+4. The CHANGELOG has the `[Unreleased]` entries; the session doc and the index check are clean.
+
+**The stop:** go back to Jason if:
+- a fix needs a table shape change or a transaction;
+- `unnest WITH ORDINALITY`, `to_char` or the conditional `INSERT … SELECT` misbehaves in PGLite;
+- a test shows a stored view that no longer loads;
+- before a push.
+
+## Scope
+
+- **In:**
+  - `src/lib/db/views.ts`, `groups.ts`, `migrations.ts` (its log line only), and a new internal `limits.ts`;
+  - `src/lib/stores/view-store.ts`;
+  - in `types.ts`: `ViewStoreBundle.error` (additive), the `ViewRow`/`ViewGroupRow` field types and the `isCollapsed` comment; `index.ts` doesn't change;
+  - the unit tests and `src/tests/fake-store.ts`;
+  - CLAUDE.md, README, CHANGELOG, the store-api, view-crud and recipes skills, and `docs/architecture-plan.md`.
+- **Out:** components (#12); the storage interface (#6); any DDL change; publishing.
+- **Consumers:**
+  - npm 0.3.0;
+  - the shared tables keep their shape;
+  - svelte-gridlite-kit's adapter rows count toward a shared grid's limits;
+  - the consuming app is unaffected (it seeds 12 short, unique names);
+  - views already stored still load, delete and take config-only updates.
 
 ## Dependencies
 
 - ✅ S1 review (`2026-12-18-full-code-review`)
-- ⬜ R1 patch (`2026-12-18-kit-compat-patch`): the grid-scoped queries land first
+- ✅ R1 patch (`2026-12-18-kit-compat-patch`, 0.2.2)
+
+## Parking list
+
+## Findings
+
+| # | Sev | Where | Finding | Triage | Fix |
+|---|---|---|---|---|---|
+| 1 | Major | `views.ts`/`groups.ts` mappers; PGLite `TIMESTAMP` parser | Timestamps are off by the browser's UTC offset (5 h in New York; 1 h in London summer time). PGLite's session zone is UTC, but it parses the `TIMESTAMP` text with `new Date(text)`, which reads it as local time. Found while planning (in-memory test under three TZs) | Take | Todo 5 (Design 4) |
+
+## Agent use
+
+| Date | Agent | Model | Task | Tokens | Outcome |
+|---|---|---|---|---|---|
+| 2026-12-18 | `sertantai:plan-reviewer` | Fable | Plan r1 against the new sgv `plan.md` standard | 63k | 3 Blocker, 4 Major, 1 Nit; all taken into plan r2 |
