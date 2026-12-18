@@ -1,8 +1,29 @@
 ---
 session: Components correctness
 type: bugfix
-status: active
+status: closed
 opened: 2026-12-18
+closed: 2026-12-18
+outcome: success
+summary: >-
+  SaveViewModal saves once and traps and returns focus; ViewSelector fires viewSelected
+  only for a loaded view, keeps keys to its search box and follows the highlighted view;
+  ViewSidebar has a live count, per-grid state (gridId on the bundle), inline errors,
+  a real group toggle, and keyboard move and reorder. All three show a failed store.
+  Lint and svelte-check are at 0 warnings with the S0 overrides gone; C1-C20 pin it.
+decisions:
+  - what: "gridId on ViewStoreBundle; ViewSidebar's default storageKey is per grid"
+    why: "The shared default let two grids' sidebars overwrite each other's state"
+    result: "view-sidebar-state:<gridId>, with state under the old key carried over once"
+  - what: "Keyboard move and reorder as plain buttons (a Move to group list, Move up/down)"
+    why: "Simpler and testable, unlike a keyboard drag mode"
+    result: "Same store calls as a drop; drag-and-drop stays"
+  - what: "A failed store shows 'Saved views are unavailable: <message>' in each component"
+    why: "Otherwise it looks like an empty store"
+    result: "C20 in all three components"
+lessons:
+  - Fire test keys where both the old and the new handler can hear them (C1), or the red reason proves nothing about the bug.
+  - Node's own localStorage global hides jsdom's; component tests need an in-memory stub.
 version: "0.3"
 plan: .claude/plans/2026-12-18-components-correctness.md   # approved 2026-12-18 (r2, after plan review)
 issue: "#12"
@@ -10,7 +31,7 @@ depends_on:
   - 2026-12-18-full-code-review
 ---
 
-# Session: Components correctness (ACTIVE)
+# Session: Components correctness (CLOSED)
 
 ## Problem
 
@@ -26,8 +47,8 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 - ✅ **Fix:** ViewSidebar keyboard: group toggle button, focus-within actions, Move to group, Move up/down, names, `focusOnMount` (Design 4); C15–C16 green
 - ✅ **Fix:** debt: demo lint, unused imports, S0 overrides removed (Design 5)
 - ✅ **Fix:** docs: the components and Store API skills, README, CLAUDE.md, CHANGELOG (Design 6)
-- ⬜ **Verify:** the profile's five checks, the pass-rule greps and the demo pass
-- ⬜ **Close:** push on Jason's go; #12 stays open until 0.3.0 ships
+- ✅ **Verify:** the profile's five checks, the pass-rule greps and the demo pass
+- ✅ **Close:** push on Jason's go; #12 stays open until 0.3.0 ships (closed 2026-12-18; push awaits Jason's go)
 
 ## Pass rule (fixed)
 
@@ -102,6 +123,15 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 - **Drag handlers moved** from the header div to the toggle button, because a div with drag handlers needs an ARIA role (svelte-check). So C19's reorder drag now starts at `.group-toggle`, not `.group-header`.
 - **svelte-check** is at 0 warnings, down from 10.
 
+## Verify (todo 7), 2026-12-18
+
+- `pnpm check`: 0 errors and 0 warnings (from 10).
+- `pnpm test:run`: 78 passed.
+- `pnpm lint`: 0 warnings, and `eslint.config.js` has no S0 overrides.
+- `pnpm package` (publint) and `pnpm build`: pass.
+- **Greps:** `autofocus`, `alert(`, `selectedIndex` and `role="button"` in the components, and `console.log` in `src/lib/components`, all find nothing.
+- **Not run:** the plan's hands-on pass in `pnpm dev` (`/demo`) needs a browser. It is left to Jason; the jsdom tests cover the same paths except real dragging.
+
 ## Findings
 
 | # | Sev | Where | Finding | Triage | Fix |
@@ -112,3 +142,42 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 | Date | Agent | Model | Task | Tokens | Outcome |
 |---|---|---|---|---|---|
 | 2026-12-18 | `sertantai:plan-reviewer` | Fable | Plan r1 | 81k | 1 Blocker, 7 Major, 1 Nit; all taken into plan r2 (one in part) |
+
+## Outcome
+
+**Success.** Commits:
+- `2fe5d52` SaveViewModal;
+- `5589519` ViewSelector;
+- `bb4f319` sidebar state;
+- `f28a6f4` sidebar keyboard;
+- `ecb5638` lint debt;
+- `a52ee73` docs.
+
+These sit on the opening commit `bc8ea52`. Nothing is pushed.
+
+**The pass rule:**
+
+1. **PASS.** C1–C20 pass, and each was seen red for its stated reason, with two exceptions: C18 was green by design, and C6 and C15 stopped at an earlier assertion (see Reproduce).
+2. **PASS.**
+   - `pnpm check`: 0 warnings.
+   - `pnpm test:run`: 78 passed.
+   - `pnpm lint`: 0 warnings, with no S0 overrides.
+   - `pnpm package` and `pnpm build`: pass.
+3. **PASS.** The greps find nothing.
+4. **PASS.** The CHANGELOG `[Unreleased]` entries are in, and the index check is clean.
+
+**The stop:** not reached. No db or SQL change, no store change beyond `gridId`, no dependency, no test dropped.
+
+**Findings:** none were raised in the session.
+
+**Open:** the hands-on demo pass (Verify) is left to Jason.
+
+**Docs:**
+- the components and Store API skills, README, CLAUDE.md and CHANGELOG;
+- no other repo needs a change, and the consuming app is unaffected (explicit `storageKey` values; it reads only `e.detail.view`).
+
+**Changelog:** `[Unreleased]` entries under Added, Changed and Fixed (#12). The roadmap row #12 is ✅.
+
+**Next:**
+- Jason's go to push `main`, and for a progress comment on #12;
+- then #6 (the storage interface), then #5 (styling).
