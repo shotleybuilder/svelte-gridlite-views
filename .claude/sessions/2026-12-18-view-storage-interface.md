@@ -20,7 +20,7 @@ issue: "#6"
 - ✅ Build: the PGLite storage. Files: `db/views.ts` (`insertView`, with `saveView` as a wrapper), `db/groups.ts` (`insertGroup`, `createGroup` as a wrapper, the not-found checks), `db/rows.ts` (`ViewRow` and `ViewGroupRow` move here, re-exported from `types.ts` until todo 6), `storage/pglite.ts` and `pglite.test.ts` (the contract plus S7). The store still calls the wrappers, so `check` stays green.
 - ✅ Build: the local storage. Files: `storage/local.ts` and `local.test.ts` (the contract plus S6).
 - ✅ Build: the store over `ViewStorage`. Files: `stores/view-store.ts`, `view-store.test.ts` and `src/tests/helpers.ts` (S8, S9).
-- ⬜ Build: the move helper and the sidebar over local. Files: `storage/move.ts`, `move.test.ts` (S10) and `components.svelte.test.ts` (S11).
+- ✅ Build: the move helper and the sidebar over local. Files: `storage/move.ts`, `move.test.ts` (S10) and `components.svelte.test.ts` (S11).
 - ⬜ Build: exports, peer, demo and docs. Files: `index.ts`, `types.ts` (the row types out), `package.json`, `demo/+page.svelte`, and the docs in Design 7.
 - ⬜ Verify: the five checks, the pass-rule searches and the demo pass (both storages, plus a reload).
 - ⬜ Close: the push, and comments on #6 and kit#70 (the interface, and the upsert and `aggregateFilters` notes), each on Jason's go.
@@ -74,6 +74,8 @@ issue: "#6"
 
 | # | Sev | Where | Finding | Triage | Fix |
 |---|---|---|---|---|---|
+| 1 | Major | `stores/view-store.ts` refresh | A write's own refresh could be overtaken by a watch refresh started just after it; the write then returned before the newer refresh landed, so the cache (`groupNameExists`) was briefly stale. Found by T14 over PGLite. | Take | An overtaken refresh awaits the latest (`ee69a5e`); T14 over PGLite, S9c |
+| 2 | Nit | `storage/move.ts` default | The plan says the move keeps timestamps, but setting the default (the only way, `setDefaultView`) gives that one view the move's time as `updatedAt`, as it does on PGLite. A storage method just for this isn't worth it. | Take (documented) | The JSDoc says so; S10a pins it |
 
 ## Agent use
 

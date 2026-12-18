@@ -4,8 +4,10 @@ import ViewSelector from "../lib/components/ViewSelector.svelte";
 import ViewSidebar from "../lib/components/ViewSidebar.svelte";
 import SaveViewModal from "../lib/components/SaveViewModal.svelte";
 import { fakeStore, view } from "./fake-store.js";
+import { initViewStore } from "../lib/stores/view-store.js";
+import { localStorageViewStorage } from "../lib/storage/local.js";
 import { config } from "./helpers.js";
-import type { Writable } from "svelte/store";
+import { get, type Writable } from "svelte/store";
 import { tick } from "svelte";
 import type { SavedView, ViewGroup } from "../lib/types.js";
 
@@ -679,5 +681,51 @@ describe("ViewSidebar keyboard", () => {
         g1.id,
       ]),
     );
+  });
+});
+
+// #6: the sidebar works unchanged over a real localStorage-backed store.
+describe("ViewSidebar over localStorageViewStorage", () => {
+  it("S11 creates a group, moves a view into it, and keeps both after a remount", async () => {
+    const first = initViewStore(localStorageViewStorage(), "s11");
+    await first.actions.waitForReady();
+    const a = await first.actions.save({ name: "A", config: config() });
+    const { unmount } = render(ViewSidebar, { viewStore: first });
+
+    await fireEvent.click(screen.getByTitle("New group"));
+    const input = screen.getByPlaceholderText("Group name...");
+    await fireEvent.input(input, { target: { value: "Team" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByRole("group", { name: "Team" });
+
+    await fireEvent.click(
+      screen.getByRole("button", { name: 'Move "A" to group' }),
+    );
+    const menu = screen.getByRole("group", { name: 'Move "A" to' });
+    await fireEvent.click(within(menu).getByRole("button", { name: "Team" }));
+    const team = get(first.savedGroups)[0];
+    await vi.waitFor(() =>
+      expect(get(first.savedViews)[0].groupId).toBe(team.id),
+    );
+    unmount();
+    await first.destroy();
+
+    const second = initViewStore(localStorageViewStorage(), "s11");
+    await second.actions.waitForReady();
+    render(ViewSidebar, { viewStore: second });
+    expect(get(second.savedViews)).toMatchObject([
+      { id: a.id, groupId: team.id },
+    ]);
+    const teamGroup = await screen.findByRole("group", { name: "Team" });
+    expect(within(teamGroup).getByText("A")).toBeTruthy();
+    await fireEvent.click(
+      screen.getByRole("button", { name: 'Move "A" to group' }),
+    );
+    const again = screen.getByRole("group", { name: 'Move "A" to' });
+    expect(
+      within(again).getByRole("button", { name: "Ungrouped" }),
+    ).toBeTruthy();
+    expect(within(again).queryByRole("button", { name: "Team" })).toBeNull();
+    await second.destroy();
   });
 });
