@@ -81,7 +81,6 @@ await viewStore.actions.update(viewId, { name: 'Renamed View' });
 ```typescript
 await viewStore.actions.delete(viewId);
 // If this was the active view, activeViewId and activeViewModified are cleared
-// Column state cascades automatically (ON DELETE CASCADE)
 ```
 
 ## Rename a View

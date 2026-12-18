@@ -104,9 +104,19 @@ initViewStore(db: PGliteWithLive, gridId: string): ViewStoreBundle
 
 Returns grid-scoped reactive stores + CRUD actions. See [Store API guide](.claude/skills/store-api/SKILL.md).
 
+### Validation
+
+The store enforces these, whichever component or code calls it:
+
+- 50 views and 20 groups per grid, checked atomically, so concurrent saves can't pass them;
+- names of 1–100 characters, stored trimmed, and descriptions of up to 500;
+- unique view and group names per grid.
+
+A broken rule rejects the action with a message such as `View limit reached (50 views per grid)` or `A view named "x" already exists`. The full table is in the [Store API guide](.claude/skills/store-api/SKILL.md#validation-rules). If initialization fails, `waitForReady()` rejects, and the `error` store holds the error.
+
 ### Database Functions
 
-Low-level SQL functions for advanced use cases. Each takes the grid after `db` and acts only on that grid's rows (since 0.2.2). They skip the store's validation, and they will be removed in 0.3.0: prefer `viewStore.actions` and `viewStore.groupActions`.
+Low-level SQL functions for advanced use cases. Each takes the grid after `db` and acts only on that grid's rows (since 0.2.2). They enforce the view limit and unique names, but skip the store's name trimming and length checks, and they will be removed in 0.3.0: prefer `viewStore.actions` and `viewStore.groupActions`.
 
 ```typescript
 // Views

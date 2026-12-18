@@ -218,12 +218,12 @@ For advanced use cases, use the database functions directly:
 ```typescript
 import { saveView, loadViews, deleteView } from '@shotleybuilder/svelte-gridlite-views';
 
-// Direct SQL operations (bypasses store reactivity)
+// Direct SQL operations
 const views = await loadViews(db, 'my-grid');
 await deleteView(db, 'my-grid', viewId);
 ```
 
-Note: Direct SQL calls won't trigger the live query callbacks. Use `viewStore.actions` for reactive updates.
+Note: direct SQL calls trigger the live queries like any write, but skip the store's validation (name trimming and lengths). Prefer `viewStore.actions`.
 
 ## Cleanup Pattern
 

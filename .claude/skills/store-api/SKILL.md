@@ -32,7 +32,8 @@ Runs migrations automatically on first call. Multiple grids get independent stor
 | `activeViewId` | `Writable<string \| null>` | Currently selected view ID |
 | `activeViewModified` | `Writable<boolean>` | Whether active view has unsaved changes |
 | `activeView` | `Readable<SavedView \| null>` | Derived: full view object for activeViewId |
-| `ready` | `Readable<boolean>` | True after migrations + live queries are set up |
+| `ready` | `Readable<boolean>` | True after migrations + live queries are set up; stays false if init fails |
+| `error` | `Readable<Error \| null>` | The initialization error if init failed; null otherwise |
 | `savedGroups` | `Readable<ViewGroup[]>` | All groups for this grid, live query backed, sorted by sortOrder |
 
 ```svelte
@@ -86,7 +87,7 @@ await viewStore.actions.update(viewId, {
 
 ### delete(id: string): Promise\<void>
 
-Delete a view. Clears activeViewId if it was the deleted view. Column state cascades automatically.
+Delete a view. Clears activeViewId if it was the deleted view.
 
 ```typescript
 await viewStore.actions.delete(viewId);
@@ -155,7 +156,7 @@ if (defaultView) {
 
 ### waitForReady(): Promise\<void>
 
-Wait for migrations and live queries to complete. Resolves immediately if already ready.
+Wait for migrations and live queries to complete. Resolves at once if already ready; rejects with the error if initialization failed. Every async action waits for this itself, so calling an action before ready is safe.
 
 ```typescript
 await viewStore.actions.waitForReady();
@@ -225,9 +226,13 @@ const exists = await viewStore.groupActions.groupNameExists('Safety Cases');
 
 ## Group Validation Rules
 
-- **Group limit**: 20 per grid
-- **Name max**: 100 characters
-- **Name uniqueness**: Enforced per grid_id (DB UNIQUE constraint)
+| Rule | Enforced by | Error message |
+|---|---|---|
+| Name required (after trimming) | store: `createGroup`, `renameGroup` | `Group name is required` |
+| Name ≤ 100 characters | store: `createGroup`, `renameGroup` | `Group name must be 100 characters or less` |
+| 20 groups per grid | db layer, atomically (`createGroup`) | `Group limit reached (20 groups per grid)` |
+| Unique name per grid | DB `UNIQUE (grid_id, name)`, mapped by the store | `A group named "<name>" already exists` |
+
 - **Delete behavior**: Views moved to ungrouped (FK ON DELETE SET NULL)
 
 ## Cleanup
@@ -242,7 +247,13 @@ onDestroy(() => {
 
 ## Validation Rules
 
-- **View limit**: 50 per grid
-- **Name max**: 100 characters
-- **Description max**: 500 characters
-- **Name uniqueness**: Enforced per grid_id
+| Rule | Enforced by | Error message |
+|---|---|---|
+| Name required (after trimming) | store: `save`, `update`, `rename` | `View name is required` |
+| Name ≤ 100 characters | store: `save`, `update`, `rename` | `View name must be 100 characters or less` |
+| Description ≤ 500 characters | store: `save`, `update` | `Description must be 500 characters or less` |
+| 50 views per grid | db layer, atomically (`saveView`) | `View limit reached (50 views per grid)` |
+| Unique name per grid | db layer, atomically (`saveView`, `updateView`); not a DB constraint for views | `A view named "<name>" already exists` |
+| The view is in this grid | db layer (`updateView`, `setDefaultView`) | `View not found in this grid` |
+
+Names are stored trimmed; an empty description is stored as none. Rows in the same `grid_id` written by svelte-gridlite-kit's adapter count toward the limit and the name check. Views stored before 0.3 that break a rule (a shared name, a long name) still load, delete and take config-only updates; a rename must meet the rules.

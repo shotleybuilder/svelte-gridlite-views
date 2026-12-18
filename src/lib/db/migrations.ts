@@ -116,6 +116,4 @@ export async function runViewMigrations(db: PGliteWithLive): Promise<void> {
 		CREATE INDEX IF NOT EXISTS idx_gridlite_views_group_id
 			ON _gridlite_views (group_id)
 	`);
-
-  console.log("[svelte-gridlite-views] Migrations complete");
 }

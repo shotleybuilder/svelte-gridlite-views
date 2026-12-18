@@ -159,7 +159,6 @@ export function initViewStore(
       await setupLiveQueries();
       if (destroyed) return;
       ready.set(true);
-      console.log("[svelte-gridlite-views] Store ready for grid:", gridId);
     } catch (err) {
       initError = err;
       error.set(err instanceof Error ? err : new Error(String(err)));
@@ -181,7 +180,6 @@ export function initViewStore(
       const name = viewName(input.name);
       checkDescription(input.description);
       const view = await viewDb.saveView(db, gridId, { ...input, name });
-      console.log("[svelte-gridlite-views] Saved view:", view.name, view.id);
       return view;
     },
 
@@ -193,7 +191,6 @@ export function initViewStore(
       if (view) {
         activeViewId.set(id);
         activeViewModified.set(false);
-        console.log("[svelte-gridlite-views] Loaded view:", view.name);
       } else {
         console.warn("[svelte-gridlite-views] View not found:", id);
       }
@@ -208,7 +205,6 @@ export function initViewStore(
       checkDescription(checked.description);
       await viewDb.updateView(db, gridId, id, checked);
       activeViewModified.set(false);
-      console.log("[svelte-gridlite-views] Updated view:", id);
     },
 
     async delete(id: string): Promise<void> {
@@ -219,14 +215,11 @@ export function initViewStore(
         activeViewId.set(null);
         activeViewModified.set(false);
       }
-
-      console.log("[svelte-gridlite-views] Deleted view:", id);
     },
 
     async rename(id: string, newName: string): Promise<void> {
       await whenReady();
       await viewDb.updateView(db, gridId, id, { name: viewName(newName) });
-      console.log("[svelte-gridlite-views] Renamed view:", id, "→", newName);
     },
 
     markModified(): void {
@@ -260,7 +253,6 @@ export function initViewStore(
     async setDefaultView(id: string): Promise<void> {
       await whenReady();
       await viewDb.setDefaultView(db, gridId, id);
-      console.log("[svelte-gridlite-views] Set default view:", id);
     },
 
     async loadDefaultView(): Promise<SavedView | undefined> {
@@ -290,11 +282,6 @@ export function initViewStore(
       } catch (err) {
         throw groupNameTaken(err, name);
       }
-      console.log(
-        "[svelte-gridlite-views] Created group:",
-        group.name,
-        group.id,
-      );
       return group;
     },
 
@@ -306,7 +293,6 @@ export function initViewStore(
       } catch (err) {
         throw groupNameTaken(err, name);
       }
-      console.log("[svelte-gridlite-views] Renamed group:", id, "→", name);
     },
 
     async updateGroupIcon(id: string, icon: string | null): Promise<void> {
@@ -318,13 +304,11 @@ export function initViewStore(
       await whenReady();
       // FK ON DELETE SET NULL handles ungrouping views
       await groupDb.deleteGroup(db, gridId, id);
-      console.log("[svelte-gridlite-views] Deleted group:", id);
     },
 
     async reorderGroups(orderedIds: string[]): Promise<void> {
       await whenReady();
       await groupDb.reorderGroups(db, gridId, orderedIds);
-      console.log("[svelte-gridlite-views] Reordered groups");
     },
 
     async moveViewToGroup(
@@ -333,12 +317,6 @@ export function initViewStore(
     ): Promise<void> {
       await whenReady();
       await groupDb.moveViewToGroup(db, gridId, viewId, groupId);
-      console.log(
-        "[svelte-gridlite-views] Moved view",
-        viewId,
-        "to group",
-        groupId ?? "(ungrouped)",
-      );
     },
 
     async groupNameExists(name: string, excludeId?: string): Promise<boolean> {
@@ -355,7 +333,6 @@ export function initViewStore(
     allViewsUnsubscribe?.();
     recentViewsUnsubscribe?.();
     groupsUnsubscribe?.();
-    console.log("[svelte-gridlite-views] Store destroyed for grid:", gridId);
   }
 
   return {

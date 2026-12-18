@@ -87,7 +87,8 @@ IndexedDB (idb://)
 - **`activeViewId`** - Writable store tracking selected view
 - **`activeViewModified`** - Writable store tracking unsaved changes
 - **`activeView`** - Derived store (activeViewId + savedViews)
-- **`ready`** - Readable boolean, true after migrations complete
+- **`ready`** - Readable boolean, true after migrations complete; stays false if init fails
+- **`error`** - Readable `Error | null`, the initialization error if init failed
 - **`actions`** - View CRUD methods: save, load, update, delete, rename, markModified, clearActive, nameExists, getStorageStats, setDefaultView, loadDefaultView, waitForReady
 - **`groupActions`** - Group CRUD methods: createGroup, renameGroup, updateGroupIcon, deleteGroup, reorderGroups, moveViewToGroup, groupNameExists
 - **`destroy()`** - Cleanup live query subscriptions
@@ -110,11 +111,11 @@ ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable �
 
 ### Validation Rules
 
-- 50 view limit per grid
-- 20 group limit per grid
-- 100 char max for view and group names
-- 500 char max for descriptions
-- Unique group names per grid (DB constraint + app-level check)
+- 50 view limit per grid, 20 group limit per grid: enforced by the db layer in one conditional statement (concurrent calls can't pass them)
+- 100 char max for view and group names, 500 for descriptions: enforced by the store, which also trims names
+- Unique view names per grid: the db layer, atomically (no DB constraint, since rows stored before 0.3 may share names)
+- Unique group names per grid: the DB constraint, mapped to a clear error by the store
+- Limits and messages are in `src/lib/db/limits.ts` and the Store API skill
 
 ## Peer Dependencies
 
@@ -130,7 +131,7 @@ PGLite is browser-only (WASM). `initViewStore()` throws if called on the server.
 | Skill | Path | What it covers |
 |-------|------|----------------|
 | Quick Start | `.claude/skills/quick-start/SKILL.md` | Install, SvelteKit config, PGLite init, minimal integration, common mistakes |
-| Store API | `.claude/skills/store-api/SKILL.md` | `initViewStore()` signature, all 7 stores with types, all 12 view actions + 7 group actions with signatures |
+| Store API | `.claude/skills/store-api/SKILL.md` | `initViewStore()` signature, all 8 stores with types, all 12 view actions + 7 group actions with signatures |
 | Components | `.claude/skills/components/SKILL.md` | ViewSelector, ViewSidebar (groups, drag-and-drop) & SaveViewModal props/events, Update vs Save New pattern, ViewConfig type |
 | View CRUD | `.claude/skills/view-crud/SKILL.md` | Full lifecycle (save → load → modify → update → delete), default views, storage stats |
 | Recipes | `.claude/skills/recipes/SKILL.md` | sgk integration, multiple grids, default view auto-load, migration from svelte-table-views-tanstack |

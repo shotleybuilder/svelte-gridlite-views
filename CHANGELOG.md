@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `error` on the view store: a readable `Error | null` holding the initialization error, if init failed (#11).
+
+### Changed
+
+- The store enforces its limits, whatever calls it. They used to be checked only in `SaveViewModal`, so Duplicate, Rename or a direct `actions.save` could pass them. Breaking actions now reject with a clear message (#11):
+  - 50 views and 20 groups per grid, checked atomically by the db layer;
+  - names of 1–100 characters and descriptions of up to 500, checked by the store;
+  - unique view and group names per grid.
+- Names are stored trimmed, and an empty description is stored as none (#11).
+- `actions.update` and `setDefaultView` throw `View not found in this grid` for an id that isn't in the grid (#11).
+- Every async action waits for initialization, so calling one before ready is safe (#11).
+- The store no longer logs every action to the console; warnings and errors remain (#11).
+- `ViewRow` and `ViewGroupRow` are typed as PGLite returns them: parsed JSONB and `Date` timestamps, plus the `*_utc` text (#11).
+
+### Fixed
+
+- Timestamps (`lastUsed`, `createdAt`, `updatedAt`) are ISO strings, as typed, and correct in every time zone. They used to be `Date` objects shifted by the browser's UTC offset, for example 5 hours late in New York (#11).
+- `destroy()` during initialization no longer leaves live queries running (#11).
+- Concurrent `setDefaultView` calls can't leave two defaults, and concurrent `reorderGroups` calls can't mix their orders (#11).
+
 ## [0.2.2] - 2026-12-18
 
 For apps that share a PGLite database with svelte-gridlite-kit's pglite adapter, this release makes saved views safe beside it.

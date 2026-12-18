@@ -31,8 +31,8 @@ The S1 review found that the view store doesn't keep the contract its docs promi
 - ✅ Fix: init, destroy and the `error` store (Design 2) in `view-store.ts`, `types.ts` and `fake-store.ts`; T20 green, with the existing failed-init test extended
 - ✅ Fix: `setDefaultView` and `reorderGroups` as single statements (Design 3) in `views.ts` and `groups.ts`; T17–T19 green, and "keeps one default per grid" still green
 - ✅ Fix: timestamps and row types (Design 4) in `views.ts`, `groups.ts`, `view-store.ts` and `types.ts`; T15–T16 green
-- ⬜ Fix: logs (Design 5) in `view-store.ts` and `migrations.ts`; docs (Design 6) in the three skills, CLAUDE.md, README, `docs/architecture-plan.md` and CHANGELOG
-- ⬜ Verify: the profile's five checks and the pass-rule greps (env: `test`)
+- ✅ Fix: logs (Design 5) in `view-store.ts` and `migrations.ts`; docs (Design 6) in the three skills, CLAUDE.md, README, `docs/architecture-plan.md` and CHANGELOG
+- ✅ Verify: the profile's five checks and the pass-rule greps (env: `test`)
 - ⬜ Close: push on Jason's go; #11 stays open until 0.3.0 ships with #6
 
 ## Pass rule (fixed)
@@ -87,6 +87,19 @@ The S1 review found that the view store doesn't keep the contract its docs promi
 - **T10, T11:** green before any fix, by design. They guard that stored rows which break the new rules stay usable; red-first can't apply. The plan's pass rule 1 ("each seen red") excepts them.
 
 The tests are kept as blocks outside the repo and added with each fix: T1–T11, T13, T14 with fix 2; T20 with fix 3; T17–T19 with fix 4; T12, T15, T16 with fix 5.
+
+## Verify (todo 7), 2026-12-18
+
+- `pnpm check`: 0 errors, 10 warnings (unchanged).
+- `pnpm test:run`: 56 passed (6 files).
+- `pnpm lint`: 0 errors, 14 warnings (the ceiling).
+- `pnpm package` (publint) and `pnpm build`: pass.
+- Pass-rule greps:
+  - `console.log` in `src/lib/stores` and `src/lib/db` is found only in test files;
+  - "cascade" appears in `.claude/skills`, README and docs only as "not implemented" or `ON DELETE SET NULL`;
+  - "won't trigger the live query" is not found.
+- PGLite ran `unnest … WITH ORDINALITY`, `to_char` and the conditional `INSERT … SELECT` as expected, so nothing hit the stop.
+- One slip: fix 5's first commit attempt failed `pnpm check`, because `timestamps.test.ts` used `process` and the repo has no Node types. It now reaches `process.env` through `globalThis`, and no dependency was added.
 
 ## Parking list
 

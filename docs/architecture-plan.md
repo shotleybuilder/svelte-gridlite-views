@@ -74,7 +74,7 @@ Fork from `svelte-table-views-tanstack` (v0.1.7) to build a purpose-built view p
 | **Read one** | `collection.get(id)` | `SELECT * FROM _gridlite_views WHERE id = $1` |
 | **Read all** | `collection.toArray` | `SELECT * FROM _gridlite_views WHERE grid_id = $1 ORDER BY name` |
 | **Update** | `collection.update(id, draft => { ... })` | `UPDATE _gridlite_views SET ... WHERE id = $1` |
-| **Delete** | `collection.delete(id)` | `DELETE FROM _gridlite_views WHERE id = $1` (+ cascade column_state) |
+| **Delete** | `collection.delete(id)` | `DELETE FROM _gridlite_views WHERE grid_id = $1 AND id = $2` (a column-state cascade was planned, not implemented) |
 | **Refresh** | `refreshViews()` reads `collection.toArray`, sets Svelte store | Live query callback auto-updates store; or manual `SELECT` + `store.set()` |
 | **Ready state** | `collection.preload()` + `savedViewsReady` store | Migrations complete = ready; no async collection bootstrapping |
 | **Recent views** | Derived store with JS filter/sort | `SELECT ... WHERE last_used > NOW() - INTERVAL '7 days' ORDER BY last_used DESC LIMIT 5` |
@@ -90,7 +90,7 @@ Fork from `svelte-table-views-tanstack` (v0.1.7) to build a purpose-built view p
 - **Column state persistence**: Separate `_gridlite_column_state` table for granular column visibility/width/position per view
 - **SQL-queryable metadata**: Full-text search on view names, complex ordering, date range queries
 - **Shared database**: One PGLite instance for both data and config — no second storage layer
-- **Transactional operations**: Multi-step operations (e.g., delete view + cascade column state) can use `db.transaction()`
+- **Transactional operations**: Multi-step operations can use `db.transaction()` (the column-state cascade planned here was not implemented; writes are single conditional statements instead)
 
 ## Architecture
 
