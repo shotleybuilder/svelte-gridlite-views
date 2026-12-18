@@ -235,11 +235,9 @@ function searchInput() {
   return screen.getByPlaceholderText("Search views...");
 }
 
-/** The highlighted row's text: the new aria-current marker, or the old ring. */
+/** The highlighted row's text, by its aria-current marker. */
 function highlighted(): string | undefined {
-  const el =
-    document.querySelector('[aria-current="true"]') ??
-    document.querySelector(".ring-2.ring-indigo-400");
+  const el = document.querySelector('[aria-current="true"]');
   return el?.textContent?.trim();
 }
 
