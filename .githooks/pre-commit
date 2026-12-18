@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Pre-commit: the fleet's light checks on every commit, then the fast checks
+# unless every staged file is a doc. Never use --no-verify: fix what this reports.
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+EXIT_CODE=0
+
+"$ROOT/.githooks/sertantai-light.sh" pre-commit || EXIT_CODE=1
+
+# Classify with deletions included, so deleting code still runs the checks.
+mapfile -t FILES < <(git diff --cached --name-only)
+[ ${#FILES[@]} -eq 0 ] && exit $EXIT_CODE
+
+# Session docs and roadmaps: the frontmatter must validate.
+if printf '%s\n' "${FILES[@]}" | grep -qE '^\.claude/(sessions|versions)/'; then
+  python3 scripts/maintenance/session_index.py --check || EXIT_CODE=1
+fi
+
+if "$ROOT/.githooks/sertantai-light.sh" docs-only "${FILES[@]}"; then
+  echo "pre-commit: docs only, light checks done"
+  exit $EXIT_CODE
+fi
+
+echo "pre-commit: pnpm check and pnpm test:run"
+pnpm -s check >/dev/null 2>&1 || { pnpm check; EXIT_CODE=1; }
+pnpm -s test:run || EXIT_CODE=1
+exit $EXIT_CODE

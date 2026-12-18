@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# commit-msg: the fleet's light checks on the message (no secrets, no tenant names).
+ROOT="$(git rev-parse --show-toplevel)"
+"$ROOT/.githooks/sertantai-light.sh" commit-msg "$1" || exit 1

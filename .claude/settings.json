@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "sertantai-devkit": {
+      "source": {
+        "source": "directory",
+        "path": "/var/home/jason/Desktop/sertantai-hub/devkit"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "sertantai@sertantai-devkit": true
+  }
+}

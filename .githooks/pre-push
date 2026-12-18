@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Pre-push: the fleet's light checks on the pushed commits, then what CI runs
+# beyond pre-commit (lint, package), unless the push is docs only.
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+EXIT_CODE=0
+# git's ref lines arrive on stdin once; keep them for every check that reads them
+REFS=$(cat)
+"$ROOT/.githooks/sertantai-light.sh" pre-push <<< "$REFS" || EXIT_CODE=1
+
+mapfile -t FILES < <(git diff --name-only '@{upstream}'..HEAD 2>/dev/null || git diff --name-only HEAD~1..HEAD)
+if [ ${#FILES[@]} -gt 0 ] && "$ROOT/.githooks/sertantai-light.sh" docs-only "${FILES[@]}"; then
+  exit $EXIT_CODE
+fi
+
+echo "pre-push: pnpm lint and pnpm package"
+pnpm -s lint || EXIT_CODE=1
+pnpm -s package >/dev/null 2>&1 || { pnpm package; EXIT_CODE=1; }
+exit $EXIT_CODE

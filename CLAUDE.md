@@ -12,24 +12,36 @@ Forked from `svelte-table-views-tanstack` (v0.1.7), replacing TanStack DB with P
 
 ## Development Commands
 
-### Build and Package
+Uses **pnpm**, pinned via `packageManager` in `package.json` (`pnpm@12.28.0`, as in svelte-gridlite-kit). Install pnpm with `brew install pnpm`; any other pnpm hands off to the pinned version. pnpm settings live in `pnpm-workspace.yaml` (`allowBuilds`).
+
 ```bash
-npm run build              # Build dev server + package library
-npm run package            # Package library for distribution
+pnpm install               # Install dependencies
+pnpm dev                   # Demo app (src/routes/demo)
+pnpm check                 # svelte-check
+pnpm test:run              # All tests once (unit + component); `pnpm test` watches
+pnpm lint                  # Prettier --check, then ESLint
+pnpm format                # Prettier --write
+pnpm package               # svelte-package + publint -> dist/
+pnpm build                 # Demo build + package
 ```
 
-### Testing and Quality
-```bash
-npm test                   # Run Vitest tests
-npm run check              # Type-check with svelte-check
-npm run check:watch        # Type-check in watch mode
-```
+CI (`.github/workflows/ci.yml`) runs install `--frozen-lockfile`, check, test:run, lint, package and build on every push to `main` and every pull request.
 
-### Development
-```bash
-npm run dev                # Start Vite dev server (for demo/testing)
-npm run preview            # Preview production build
-```
+## Testing
+
+- Vitest, two projects in `vite.config.ts` (as in svelte-gridlite-kit):
+  - **unit** (Node): `src/lib/**/*.test.ts` against an in-memory PGLite (`src/tests/helpers.ts`: `memoryDb`, `config`, `eventually` for live-query updates). PGLite takes seconds to start, so the timeouts are 30 s. `initViewStore` needs `window`: create the db first, then `vi.stubGlobal("window", {})` (with a window present PGLite takes its browser path).
+  - **component** (jsdom): `src/**/*.svelte.test.ts`, mounting the components over a fake `ViewStoreBundle` (`src/tests/fake-store.ts`).
+- `it.fails` pins a known bug (Findings in `.claude/sessions/2026-12-18-devkit-tooling-baseline.md`): it passes while the bug exists and turns red once it's fixed; then make it `it`.
+- ESLint rules downgraded to warnings in `eslint.config.js` are the 0.2.1 baseline's debt, for the S1 review; don't add to them.
+
+## Git hooks
+
+Install once per clone: `.githooks/setup.sh` (sets `core.hooksPath`). `pre-commit` runs the fleet's light checks (`.githooks/sertantai-light.sh`: no `.env` files, secrets or tenant names), validates staged session docs, then `pnpm check` and `pnpm test:run` unless every staged file is a doc. `pre-push` adds lint and package. Never use `--no-verify`. `.githooks/sertantai-light.sh` and `scripts/maintenance/session_index.py` are verbatim copies of the sertantai-hub devkit masters: re-copy them, never edit them.
+
+## Sessions and roadmap
+
+The sertantai fleet's process (sertantai-hub `devkit/`, plugin `sertantai`, installed at project scope in `.claude/settings.json`): `/sertantai:session-start` (plan mode first) and `/sertantai:session-close`. This repo's values: `.claude/session-profile.md`. Session format: `.claude/sessions/README.md`; validate with `scripts/maintenance/session_index.py --check`. The roadmap is the tracker: `.claude/versions/vX.Y.md`, exactly one `status: active`.
 
 ## Architecture
 
@@ -109,6 +121,8 @@ ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable â
 - `svelte: ^4.0.0 || ^5.0.0`
 - `@electric-sql/pglite: >=0.2.0`
 
+These ranges are too wide (the components need Svelte 5; tests run on PGLite 0.5, as svelte-gridlite-kit's adapter does). Tightening them is R1 (`.claude/versions/v0.3.md`, "Not this version").
+
 ## SSR Safety
 
 PGLite is browser-only (WASM). `initViewStore()` throws if called on the server. Consuming pages should use `export const ssr = false` or `{#if browser}` guards.
@@ -144,8 +158,8 @@ await viewStore.actions.waitForReady();
 
 ### 2. Save Current Config as a View
 ```ts
-const config = { filters: [...], sorting: [...], columnVisibility: {...} };
-await viewStore.actions.save('My View', config, 'Optional description');
+const config = { filters: [...], filterLogic: 'and', sorting: [...], grouping: [], columnVisibility: {...}, columnOrder: [], columnWidths: {} };
+await viewStore.actions.save({ name: 'My View', config, description: 'Optional description' });
 ```
 
 ### 3. Load a View and Apply Config

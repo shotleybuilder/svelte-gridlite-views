@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+.svelte-kit
+coverage
+pnpm-lock.yaml
+pnpm-workspace.yaml
+# Prose is written by hand; Prettier would rewrap it
+*.md
+.claude
+# Verbatim copies of the hub devkit masters: never reformat
+.githooks/sertantai-light.sh
+scripts/maintenance/session_index.py

@@ -10,3 +10,6 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 dist
 .turbo
+
+# Session index (rebuilt by scripts/maintenance/session_index.py)
+.claude/sessions/sessions.db

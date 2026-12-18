@@ -55,38 +55,44 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "vitest",
     "lint": "prettier --check . && eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:run": "vitest run",
+    "format:check": "prettier --check ."
   },
   "peerDependencies": {
-    "svelte": "^4.0.0 || ^5.0.0",
-    "@electric-sql/pglite": ">=0.2.0"
+    "@electric-sql/pglite": ">=0.2.0",
+    "svelte": "^4.0.0 || ^5.0.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.2.0",
+    "@electric-sql/pglite": "^0.5.0",
+    "@eslint/js": "^9.0.0",
     "@sveltejs/adapter-auto": "^3.0.0",
     "@sveltejs/kit": "^2.0.0",
     "@sveltejs/package": "^2.0.0",
-    "@sveltejs/vite-plugin-svelte": "^4.0.0",
+    "@sveltejs/vite-plugin-svelte": "^5.0.0",
     "@tailwindcss/postcss": "^4.1.17",
+    "@testing-library/svelte": "^5.4.2",
     "@types/eslint": "^9.6.0",
     "autoprefixer": "^10.4.22",
     "eslint": "^9.0.0",
     "eslint-config-prettier": "^9.1.0",
-    "eslint-plugin-svelte": "^2.36.0",
-    "globals": "^15.0.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
     "postcss": "^8.5.6",
-    "prettier": "^3.1.1",
-    "prettier-plugin-svelte": "^3.1.2",
+    "prettier": "^3.8.1",
+    "prettier-plugin-svelte": "^3.5.1",
     "publint": "^0.1.9",
     "svelte": "^5.0.0",
     "svelte-check": "^4.0.0",
     "tailwindcss": "^4.1.17",
     "typescript": "^5.0.0",
-    "typescript-eslint": "^8.0.0",
-    "vite": "^5.0.0",
-    "vitest": "^2.0.0"
+    "typescript-eslint": "^8.75.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": ">=18.0.0"
-  }
+  },
+  "packageManager": "pnpm@12.28.0"
 }
