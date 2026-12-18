@@ -1,13 +1,42 @@
 ---
 session: Devkit and tooling baseline
 type: ops
-status: active
+status: closed
 opened: 2026-12-18
 version: "0.3"
-plan: ~/.claude/plans/starry-hugging-lerdorf-of-c2299c61-bd27-418b-b692-a83212174ac7.md   # approved 2026-12-18
+closed: 2026-12-18
+plan: .claude/plans/2026-12-18-devkit-tooling-baseline.md
+outcome: success
+summary: >
+  sgv adopted the sertantai devkit (session plugin, profile, session index, light hooks, roadmap) and an
+  sgk-style toolchain: pnpm 12.28.0, Vite 6, Vitest 3, Prettier, ESLint, 25 tests and CI. No change to
+  src/lib beyond one format-only commit. Writing the tests found two Major bugs with svelte-gridlite-kit's
+  shared table, pinned by it.fails and parked for the R1 patch.
+decisions:
+  - what: eslint-plugin-svelte 3 instead of sgk's 2
+    why: v2's parser fails on ViewSelector's reactive store destructuring
+    result: lint parses every file; baseline debt kept as warnings for S1
+  - what: known bugs pinned with it.fails, not fixed
+    why: S0 changes no behaviour; fixes belong in a release (R1)
+    result: the tests turn red when R1 fixes them
+lessons:
+  - Writing characterisation tests against the real shared-table shape found two bugs no one had hit; test against the neighbour package's schema, not only your own.
+  - With a window stubbed in Node, PGLite takes its browser path and fails; create the db before stubbing.
+artifacts:
+  - .claude/settings.json
+  - .claude/session-profile.md
+  - .claude/versions/v0.3.md
+  - .githooks/
+  - .github/workflows/ci.yml
+  - scripts/maintenance/session_index.py
+  - src/tests/
+  - src/lib/**/*.test.ts
+enables:
+  - 2026-12-18-full-code-review
+  - 2026-12-18-kit-compat-patch
 ---
 
-# Session: Devkit and tooling baseline (ACTIVE)
+# Session: Devkit and tooling baseline (CLOSED)
 
 ## Problem
 
@@ -19,11 +48,11 @@ Plan: `~/.claude/plans/starry-hugging-lerdorf-of-c2299c61-bd27-418b-b692-a832121
 - ✅ Prepare: session doc and v0.3 roadmap; install the devkit plugin and add the session profile; delete the old session commands
 - ✅ Prepare: session index copy and conf, sessions README, `.gitignore`
 - ✅ Run: pnpm pin, dev dependency upgrades, lockfile swap; `pnpm check` and `pnpm package` green
-- ⬜ Run: Prettier and ESLint configs; format-only commit plus `.git-blame-ignore-revs`
+- ✅ Run: Prettier and ESLint configs; format-only commit plus `.git-blame-ignore-revs`
 - ✅ Run: Vitest projects; characterisation tests for migrations, views, groups and the store; component mount tests
 - ✅ Run: `.githooks` (light copy, pre-commit, commit-msg, pre-push, setup) and `ci.yml`
-- ⬜ Smoke-test: the full pipeline locally, one commit through the hooks, the demo starts
-- ⬜ Close: CLAUDE.md, CHANGELOG, roadmap row ✅, `/sertantai:session-close`
+- ✅ Smoke-test: the full pipeline locally, one commit through the hooks, the demo starts
+- ✅ Close: CLAUDE.md, CHANGELOG, roadmap row ✅, `/sertantai:session-close`
 
 ## Pass rule (fixed)
 
@@ -49,8 +78,8 @@ Plan: `~/.claude/plans/starry-hugging-lerdorf-of-c2299c61-bd27-418b-b692-a832121
 
 ## Parking list
 
-- Add sgv (and sgk) to the hub's `fleet.conf` with the app-only columns off (`deploy=none errors=none design=none audit/jobs` off, `e2e=none`), so `drift.sh` watches the copies: a hub session.
-- sgk adopts the devkit plugin and session index: an sgk session.
+- Add sgv (and sgk) to the hub's `fleet.conf` with the app-only columns off, so `drift.sh` watches the copies. → Handed to Jason for a hub session (S0 writes nothing to the hub).
+- sgk adopts the devkit plugin and session index. → Handed to Jason for an sgk session.
 
 ## Findings
 
@@ -72,3 +101,23 @@ Plan: `~/.claude/plans/starry-hugging-lerdorf-of-c2299c61-bd27-418b-b692-a832121
 
 | Date | Agent | Model | Task | Tokens | Outcome |
 |---|---|---|---|---|---|
+
+## Outcome
+
+**Success.** Commits: `5f6529a` (devkit, toolchain, tests, hooks, CI), `6d28d47` (Prettier, format only; in `.git-blame-ignore-revs`), and this close.
+
+Pass rule:
+1. PASS: `pnpm install --frozen-lockfile`, `check` (0 errors, 10 a11y warnings: Finding 3), `test:run` (25/25), `lint` (0 errors, 16 warnings: Finding 3), `package` (publint "All good").
+2. PASS: migrations 3, views 8, groups 4, store 5 against in-memory PGLite; ViewSelector, ViewSidebar, SaveViewModal mounted (5).
+3. PASS: `src/lib` sources changed only in `6d28d47` (format); the packaged file list and every `.d.ts` (normalised) are identical before and after; test files are excluded from the tarball by `files`.
+4. PASS: `session_index.py --check` clean; both copies `cmp`-identical to the hub masters.
+5. PASS: `core.hooksPath` = `.githooks`; both commits ran pre-commit (light, check, 25 tests) and commit-msg.
+6. PASS: `pnpm dev` serves `/demo` (HTTP 200). Not exercised in a browser.
+
+CI green on GitHub is pending Jason's push go.
+
+Docs: CLAUDE.md (pnpm commands, Testing, Git hooks, Sessions and roadmap, peer-range note, the `save()` example: Finding 4); new `.claude/sessions/README.md`, `.claude/session-profile.md`.
+
+Changelog: none — dev tooling, tests and formatting only; no consumer sees a difference. `## [Unreleased]` added (empty) for the fleet's roadmap check.
+
+Findings: 1 and 2 (Major) parked to `2026-12-18-kit-compat-patch`, 3 and 5 parked to `2026-12-18-full-code-review`, 4 fixed in CLAUDE.md.
