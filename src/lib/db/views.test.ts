@@ -268,3 +268,31 @@ describe("limits and names (db layer)", () => {
     expect((await loadView(db, "g", "long"))?.config.pageSize).toBe(9);
   });
 });
+
+// #11 (S1 Finding 6): defaults are set in one statement.
+describe("default view", () => {
+  it("T17 setDefaultView for another grid's id throws and changes nothing", async () => {
+    const a = await saveView(db, "g", { name: "a", config: config() });
+    const b = await saveView(db, "h", { name: "b", config: config() });
+    await setDefaultView(db, "g", a.id);
+    await setDefaultView(db, "h", b.id);
+    await expect(setDefaultView(db, "g", b.id)).rejects.toThrow(
+      "View not found in this grid",
+    );
+    expect((await loadDefaultView(db, "g"))?.id).toBe(a.id);
+    expect((await loadDefaultView(db, "h"))?.id).toBe(b.id);
+  });
+
+  it("T18 two concurrent setDefaultView calls leave exactly one default", async () => {
+    const a = await saveView(db, "g", { name: "a", config: config() });
+    const b = await saveView(db, "g", { name: "b", config: config() });
+    await Promise.all([
+      setDefaultView(db, "g", a.id),
+      setDefaultView(db, "g", b.id),
+    ]);
+    const r = await db.query<{ n: number }>(
+      `SELECT COUNT(*)::int AS n FROM _gridlite_views WHERE grid_id = 'g' AND is_default`,
+    );
+    expect(r.rows[0].n).toBe(1);
+  });
+});

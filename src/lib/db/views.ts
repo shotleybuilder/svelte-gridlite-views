@@ -252,15 +252,20 @@ export async function setDefaultView(
   gridId: string,
   viewId: string,
 ): Promise<void> {
-  // Clear existing default for this grid, then set the new one
-  await db.query(
-    `UPDATE _gridlite_views SET is_default = FALSE WHERE grid_id = $1 AND is_default = TRUE`,
-    [gridId],
-  );
-  await db.query(
-    `UPDATE _gridlite_views SET is_default = TRUE, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $1 AND id = $2`,
+  // One statement clears the old default and sets the new one, so
+  // concurrent calls can't leave two defaults; nothing changes if the view
+  // isn't in the grid.
+  const result = await db.query(
+    `UPDATE _gridlite_views
+		 SET is_default = (id = $2),
+		     updated_at = CASE WHEN id = $2 THEN CURRENT_TIMESTAMP ELSE updated_at END
+		 WHERE grid_id = $1 AND (is_default OR id = $2)
+		   AND EXISTS (SELECT 1 FROM _gridlite_views WHERE grid_id = $1 AND id = $2)`,
     [gridId, viewId],
   );
+  if (!result.affectedRows) {
+    throw new Error("View not found in this grid");
+  }
 }
 
 export async function loadDefaultView(

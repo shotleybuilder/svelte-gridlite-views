@@ -144,3 +144,24 @@ describe("groups under concurrency", () => {
     );
   });
 });
+
+// #11 (S1 Finding 6): a reorder is all-or-nothing.
+describe("group reorder", () => {
+  it("T19 two concurrent reorders end in one of the two orders, never a mix", async () => {
+    const a = await createGroup(db, "g", { name: "A" });
+    const b = await createGroup(db, "g", { name: "B" });
+    const c = await createGroup(db, "g", { name: "C" });
+    await Promise.all([
+      reorderGroups(db, "g", [a.id, b.id, c.id]),
+      reorderGroups(db, "g", [c.id, b.id, a.id]),
+    ]);
+    const r = await db.query<{ name: string; sort_order: number }>(
+      `SELECT name, sort_order FROM _gridlite_view_groups WHERE grid_id = 'g' ORDER BY name`,
+    );
+    const orders = r.rows.map((x) => x.sort_order);
+    expect([
+      [0, 1, 2],
+      [2, 1, 0],
+    ]).toContainEqual(orders);
+  });
+});

@@ -29,7 +29,7 @@ The S1 review found that the view store doesn't keep the contract its docs promi
 - ✅ Reproduce: write T1–T20 into their files (`view-store.test.ts`, `views.test.ts`, `groups.test.ts`, new `timestamps.test.ts`), run them and record why each is red; then stash every test except the current fix's (the hook runs the whole suite)
 - ✅ Fix: limits, names and errors (Design 1) in `limits.ts`, `views.ts`, `groups.ts` and `view-store.ts`; T1–T14 green
 - ✅ Fix: init, destroy and the `error` store (Design 2) in `view-store.ts`, `types.ts` and `fake-store.ts`; T20 green, with the existing failed-init test extended
-- ⬜ Fix: `setDefaultView` and `reorderGroups` as single statements (Design 3) in `views.ts` and `groups.ts`; T17–T19 green, and "keeps one default per grid" still green
+- ✅ Fix: `setDefaultView` and `reorderGroups` as single statements (Design 3) in `views.ts` and `groups.ts`; T17–T19 green, and "keeps one default per grid" still green
 - ⬜ Fix: timestamps and row types (Design 4) in `views.ts`, `groups.ts`, `view-store.ts` and `types.ts`; T15–T16 green
 - ⬜ Fix: logs (Design 5) in `view-store.ts` and `migrations.ts`; docs (Design 6) in the three skills, CLAUDE.md, README, `docs/architecture-plan.md` and CHANGELOG
 - ⬜ Verify: the profile's five checks and the pass-rule greps (env: `test`)

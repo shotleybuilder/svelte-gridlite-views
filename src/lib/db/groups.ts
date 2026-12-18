@@ -96,12 +96,14 @@ export async function reorderGroups(
   gridId: string,
   orderedIds: string[],
 ): Promise<void> {
-  for (let i = 0; i < orderedIds.length; i++) {
-    await db.query(
-      `UPDATE _gridlite_view_groups SET sort_order = $1, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $2 AND id = $3`,
-      [i, gridId, orderedIds[i]],
-    );
-  }
+  // One statement, so two concurrent reorders can't interleave into a mix.
+  await db.query(
+    `UPDATE _gridlite_view_groups AS g
+		 SET sort_order = o.ord - 1, updated_at = CURRENT_TIMESTAMP
+		 FROM unnest($2::text[]) WITH ORDINALITY AS o(id, ord)
+		 WHERE g.grid_id = $1 AND g.id = o.id`,
+    [gridId, orderedIds],
+  );
 }
 
 /**
