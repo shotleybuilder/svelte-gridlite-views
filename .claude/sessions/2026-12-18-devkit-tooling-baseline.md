@@ -114,7 +114,7 @@ Pass rule:
 5. PASS: `core.hooksPath` = `.githooks`; both commits ran pre-commit (light, check, 25 tests) and commit-msg.
 6. PASS: `pnpm dev` serves `/demo` (HTTP 200). Not exercised in a browser.
 
-CI green on GitHub is pending Jason's push go.
+CI: green on GitHub after the push (run 50263012753, 47 s; the 16 lint warnings show as annotations).
 
 Docs: CLAUDE.md (pnpm commands, Testing, Git hooks, Sessions and roadmap, peer-range note, the `save()` example: Finding 4); new `.claude/sessions/README.md`, `.claude/session-profile.md`.
 
