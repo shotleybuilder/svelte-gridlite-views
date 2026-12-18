@@ -1,7 +1,7 @@
 ---
 session: Kit 1.0 compatibility patch
 type: bugfix
-status: pending
+status: active
 opened: 2026-12-18
 version: "0.3"
 issue: "#7, #8, #9, #10"
@@ -9,7 +9,7 @@ depends_on:
   - 2026-12-18-devkit-tooling-baseline
 ---
 
-# Session: Kit 1.0 compatibility patch (PENDING)
+# Session: Kit 1.0 compatibility patch (ACTIVE)
 
 ## Problem
 
