@@ -1,11 +1,12 @@
 <script>
 	import { page } from '$app/stores';
+	import { resolve } from '$app/paths';
 	import '../styles/app.css';
 </script>
 
 <nav class="gridlite-nav">
-	<a href="/" class:active={$page.url.pathname === '/'}>Home</a>
-	<a href="/demo" class:active={$page.url.pathname === '/demo'}>Demo</a>
+	<a href={resolve('/')} class:active={$page.url.pathname === '/'}>Home</a>
+	<a href={resolve('/demo')} class:active={$page.url.pathname === '/demo'}>Demo</a>
 	<span class="nav-title">svelte-gridlite-views dev</span>
 </nav>
 

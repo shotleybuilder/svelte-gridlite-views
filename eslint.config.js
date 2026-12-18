@@ -33,16 +33,5 @@ export default ts.config(
     files: ["**/*.svelte", "**/*.svelte.ts"],
     languageOptions: { parserOptions: { parser: ts.parser } },
   },
-  {
-    // S0 baseline (2026-12-18): debt in the 0.2.1 code, kept as warnings so the
-    // baseline changes no behaviour. The S1 review triages each; turn them back
-    // to errors once fixed.
-    rules: {
-      "svelte/require-each-key": "warn",
-      "svelte/no-navigation-without-resolve": "warn",
-      "@typescript-eslint/no-unused-vars": "warn",
-      "@typescript-eslint/no-explicit-any": "warn",
-    },
-  },
   { ignores: ["dist/", ".svelte-kit/", "build/", "node_modules/"] },
 );

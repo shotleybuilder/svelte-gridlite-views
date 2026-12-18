@@ -1,4 +1,5 @@
 <script>
+	import { resolve } from '$app/paths';
 </script>
 
 <div class="min-h-screen bg-gray-50 flex items-center justify-center p-8">
@@ -10,7 +11,7 @@
 
 		<div class="flex gap-4 justify-center">
 			<a
-				href="/demo"
+				href={resolve('/demo')}
 				class="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700"
 			>
 				View Demo

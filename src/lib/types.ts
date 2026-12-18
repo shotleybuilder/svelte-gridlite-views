@@ -5,7 +5,6 @@
  * as named "views" scoped to a specific grid, stored in PGLite.
  */
 
-import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type { Readable, Writable } from "svelte/store";
 
 // ─── Filter & Sort ────────────────────────────────────────────────

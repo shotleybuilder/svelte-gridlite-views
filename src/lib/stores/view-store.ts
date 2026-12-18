@@ -7,7 +7,7 @@
  */
 
 import { writable, derived, get } from "svelte/store";
-import type { Readable, Writable } from "svelte/store";
+import type { Readable } from "svelte/store";
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type {
   SavedView,

@@ -24,7 +24,7 @@ Each fix todo reproduces first: it writes its cases, runs them, records the red 
 - ✅ **Fix:** ViewSelector: `viewSelected` guard, keyboard model, selection by id, keyed lists, names, errors, duplicate names, failed store (Designs 2, 7); C6–C10 and C20 (selector) green
 - ✅ **Fix:** ViewSidebar state: `gridId` on the bundle and the fake, count, per-grid reactive `storageKey`, errors and refusals, fallback groups, `viewSelected` guard, failed store (Designs 3, 7); C11–C14, C17–C19 and C20 (sidebar) green
 - ✅ **Fix:** ViewSidebar keyboard: group toggle button, focus-within actions, Move to group, Move up/down, names, `focusOnMount` (Design 4); C15–C16 green
-- ⬜ **Fix:** debt: demo lint, unused imports, S0 overrides removed (Design 5)
+- ✅ **Fix:** debt: demo lint, unused imports, S0 overrides removed (Design 5)
 - ⬜ **Fix:** docs: the components and Store API skills, README, CLAUDE.md, CHANGELOG (Design 6)
 - ⬜ **Verify:** the profile's five checks, the pass-rule greps and the demo pass
 - ⬜ **Close:** push on Jason's go; #12 stays open until 0.3.0 ships

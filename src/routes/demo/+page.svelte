@@ -259,7 +259,7 @@
 		applyViewConfig(event.detail.view);
 	}
 
-	async function handleViewSaved(event: CustomEvent<{ id: string; name: string }>) {
+	async function handleViewSaved() {
 		if (viewStore) {
 			storageStats = await viewStore.actions.getStorageStats();
 		}
@@ -464,7 +464,7 @@
 					<!-- Column visibility toggles -->
 					<div class="column-toggles">
 						<span class="toggle-label">Columns:</span>
-						{#each availableColumns as col}
+						{#each availableColumns as col (col)}
 							<label class="column-toggle">
 								<input
 									type="checkbox"
@@ -481,11 +481,11 @@
 						<table class="demo-table">
 							<thead>
 								<tr>
-									{#each columns as col}
+									{#each columns as col (col)}
 										<th on:click={() => toggleSort(col)}>
 											<div class="th-content">
 												{col}
-												{#each sorting as sort}
+												{#each sorting as sort (sort.column)}
 													{#if sort.column === col}
 														<span class="sort-indicator">
 															{sort.direction === 'asc' ? '↑' : '↓'}
@@ -498,9 +498,9 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each sortedData as row}
+								{#each sortedData as row (row.id)}
 									<tr>
-										{#each columns as col}
+										{#each columns as col (col)}
 											<td>
 												{#if col === 'fine_amount'}
 													{row[col] > 0 ? `£${row[col].toLocaleString()}` : '—'}
