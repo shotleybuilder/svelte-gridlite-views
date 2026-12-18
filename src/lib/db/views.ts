@@ -85,8 +85,8 @@ export async function saveView(
   );
 
   const result = await db.query<ViewRow>(
-    `SELECT * FROM _gridlite_views WHERE id = $1`,
-    [id],
+    `SELECT * FROM _gridlite_views WHERE grid_id = $1 AND id = $2`,
+    [gridId, id],
   );
 
   return rowToView(result.rows[0]);
@@ -94,11 +94,12 @@ export async function saveView(
 
 export async function loadView(
   db: PGliteWithLive,
+  gridId: string,
   id: string,
 ): Promise<SavedView | undefined> {
   const result = await db.query<ViewRow>(
-    `SELECT * FROM _gridlite_views WHERE id = $1`,
-    [id],
+    `SELECT * FROM _gridlite_views WHERE grid_id = $1 AND id = $2`,
+    [gridId, id],
   );
 
   if (result.rows.length === 0) return undefined;
@@ -119,6 +120,7 @@ export async function loadViews(
 
 export async function updateView(
   db: PGliteWithLive,
+  gridId: string,
   id: string,
   updates: Partial<
     Pick<SavedView, "name" | "description" | "config" | "originalQuery">
@@ -162,31 +164,35 @@ export async function updateView(
   if (setClauses.length === 0) return;
 
   setClauses.push(`updated_at = CURRENT_TIMESTAMP`);
-  params.push(id);
+  params.push(gridId, id);
 
   await db.query(
-    `UPDATE _gridlite_views SET ${setClauses.join(", ")} WHERE id = $${paramIndex}`,
+    `UPDATE _gridlite_views SET ${setClauses.join(", ")} WHERE grid_id = $${paramIndex} AND id = $${paramIndex + 1}`,
     params,
   );
 }
 
 export async function deleteView(
   db: PGliteWithLive,
+  gridId: string,
   id: string,
 ): Promise<void> {
-  // Column state cascades via ON DELETE CASCADE
-  await db.query(`DELETE FROM _gridlite_views WHERE id = $1`, [id]);
+  await db.query(`DELETE FROM _gridlite_views WHERE grid_id = $1 AND id = $2`, [
+    gridId,
+    id,
+  ]);
 }
 
 export async function touchViewUsage(
   db: PGliteWithLive,
+  gridId: string,
   id: string,
 ): Promise<void> {
   await db.query(
     `UPDATE _gridlite_views
 		 SET usage_count = usage_count + 1, last_used = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-		 WHERE id = $1`,
-    [id],
+		 WHERE grid_id = $1 AND id = $2`,
+    [gridId, id],
   );
 }
 
@@ -201,8 +207,8 @@ export async function setDefaultView(
     [gridId],
   );
   await db.query(
-    `UPDATE _gridlite_views SET is_default = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-    [viewId],
+    `UPDATE _gridlite_views SET is_default = TRUE, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $1 AND id = $2`,
+    [gridId, viewId],
   );
 }
 

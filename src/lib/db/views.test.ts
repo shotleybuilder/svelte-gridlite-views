@@ -52,7 +52,7 @@ describe("views CRUD", () => {
       config: cfg,
     });
     expect(view.groupId).toBeUndefined();
-    expect(await loadView(db, view.id)).toEqual(view);
+    expect(await loadView(db, "grid-a", view.id)).toEqual(view);
   });
 
   it("lists only the grid's views, by name", async () => {
@@ -68,28 +68,28 @@ describe("views CRUD", () => {
 
   it("updates name and config; an empty update changes nothing", async () => {
     const v = await saveView(db, "g", { name: "x", config: config() });
-    await updateView(db, v.id, {});
-    expect((await loadView(db, v.id))?.name).toBe("x");
-    await updateView(db, v.id, {
+    await updateView(db, "g", v.id, {});
+    expect((await loadView(db, "g", v.id))?.name).toBe("x");
+    await updateView(db, "g", v.id, {
       name: "y",
       config: config({ pageSize: 10 }),
     });
-    const after = await loadView(db, v.id);
+    const after = await loadView(db, "g", v.id);
     expect(after?.name).toBe("y");
     expect(after?.config.pageSize).toBe(10);
   });
 
   it("deletes a view", async () => {
     const v = await saveView(db, "g", { name: "x", config: config() });
-    await deleteView(db, v.id);
-    expect(await loadView(db, v.id)).toBeUndefined();
+    await deleteView(db, "g", v.id);
+    expect(await loadView(db, "g", v.id)).toBeUndefined();
   });
 
   it("counts usage", async () => {
     const v = await saveView(db, "g", { name: "x", config: config() });
-    await touchViewUsage(db, v.id);
-    await touchViewUsage(db, v.id);
-    expect((await loadView(db, v.id))?.usageCount).toBe(2);
+    await touchViewUsage(db, "g", v.id);
+    await touchViewUsage(db, "g", v.id);
+    expect((await loadView(db, "g", v.id))?.usageCount).toBe(2);
   });
 
   it("keeps one default per grid", async () => {
@@ -100,7 +100,7 @@ describe("views CRUD", () => {
     await setDefaultView(db, "g", a.id);
     await setDefaultView(db, "g", b.id);
     expect((await loadDefaultView(db, "g"))?.id).toBe(b.id);
-    expect((await loadView(db, a.id))?.isDefault).toBe(false);
+    expect((await loadView(db, "g", a.id))?.isDefault).toBe(false);
     expect((await loadDefaultView(db, "h"))?.id).toBe(other.id);
   });
 
@@ -110,23 +110,62 @@ describe("views CRUD", () => {
     expect(await nameExists(db, "g", "x", v.id)).toBe(false);
     expect(await nameExists(db, "h", "x")).toBe(false);
   });
+});
 
-  // Finding 1 (session 2026-12-18-devkit-tooling-baseline), fixed in R1:
-  // with svelte-gridlite-kit's key (grid_id, id), two grids can hold the same
-  // view id, and deleteView / updateView match on id alone. This test passes
-  // while the bug exists; when R1 fixes it, `it.fails` turns red: make it `it`.
-  it.fails(
-    "deleting a view leaves another grid's view with the same id",
-    async () => {
-      await db.exec(`
-      ALTER TABLE _gridlite_views DROP CONSTRAINT _gridlite_views_pkey CASCADE;
+// #7 (S0 Finding 1): with svelte-gridlite-kit's key (grid_id, id), two grids
+// can hold the same view id. Every read and write must touch only the
+// caller's grid's row.
+describe("views are scoped by grid", () => {
+  beforeEach(async () => {
+    // svelte-gridlite-kit's migration 4, as it runs it (no CASCADE)
+    await db.exec(`
+      ALTER TABLE _gridlite_views DROP CONSTRAINT IF EXISTS _gridlite_views_pkey;
       ALTER TABLE _gridlite_views ADD PRIMARY KEY (grid_id, id);
     `);
-      await db.query(
-        `INSERT INTO _gridlite_views (id, grid_id, name) VALUES ('same', 'g', 'x'), ('same', 'h', 'y')`,
-      );
-      await deleteView(db, "same");
-      expect(await getViewCount(db, "h")).toBe(1);
-    },
-  );
+    await db.query(
+      `INSERT INTO _gridlite_views (id, grid_id, name) VALUES ('same', 'g', 'x'), ('same', 'h', 'y')`,
+    );
+  });
+
+  async function row(gridId: string) {
+    const r = await db.query<{
+      name: string;
+      usage_count: number;
+      is_default: boolean;
+    }>(
+      `SELECT name, usage_count, is_default FROM _gridlite_views WHERE grid_id = $1 AND id = 'same'`,
+      [gridId],
+    );
+    return r.rows[0];
+  }
+
+  it("loads the caller's grid's view", async () => {
+    expect((await loadView(db, "g", "same"))?.name).toBe("x");
+    expect((await loadView(db, "h", "same"))?.name).toBe("y");
+    expect(await loadView(db, "k", "same")).toBeUndefined();
+  });
+
+  it("updates only the caller's grid's view", async () => {
+    await updateView(db, "g", "same", { name: "z" });
+    expect((await row("g")).name).toBe("z");
+    expect((await row("h")).name).toBe("y");
+  });
+
+  it("deletes only the caller's grid's view", async () => {
+    await deleteView(db, "g", "same");
+    expect(await getViewCount(db, "g")).toBe(0);
+    expect(await getViewCount(db, "h")).toBe(1);
+  });
+
+  it("counts usage only on the caller's grid's view", async () => {
+    await touchViewUsage(db, "g", "same");
+    expect((await row("g")).usage_count).toBe(1);
+    expect((await row("h")).usage_count).toBe(0);
+  });
+
+  it("sets the default only in the caller's grid", async () => {
+    await setDefaultView(db, "g", "same");
+    expect((await row("g")).is_default).toBe(true);
+    expect((await row("h")).is_default).toBe(false);
+  });
 });

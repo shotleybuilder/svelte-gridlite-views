@@ -130,8 +130,8 @@ export function initViewStore(
     },
 
     async load(id: string): Promise<SavedView | undefined> {
-      await viewDb.touchViewUsage(db, id);
-      const view = await viewDb.loadView(db, id);
+      await viewDb.touchViewUsage(db, gridId, id);
+      const view = await viewDb.loadView(db, gridId, id);
 
       if (view) {
         activeViewId.set(id);
@@ -145,13 +145,13 @@ export function initViewStore(
     },
 
     async update(id: string, updates): Promise<void> {
-      await viewDb.updateView(db, id, updates);
+      await viewDb.updateView(db, gridId, id, updates);
       activeViewModified.set(false);
       console.log("[svelte-gridlite-views] Updated view:", id);
     },
 
     async delete(id: string): Promise<void> {
-      await viewDb.deleteView(db, id);
+      await viewDb.deleteView(db, gridId, id);
 
       if (get(activeViewId) === id) {
         activeViewId.set(null);
@@ -162,7 +162,7 @@ export function initViewStore(
     },
 
     async rename(id: string, newName: string): Promise<void> {
-      await viewDb.updateView(db, id, { name: newName });
+      await viewDb.updateView(db, gridId, id, { name: newName });
       console.log("[svelte-gridlite-views] Renamed view:", id, "→", newName);
     },
 
@@ -239,22 +239,22 @@ export function initViewStore(
       if (!newName.trim()) throw new Error("Group name is required");
       if (newName.length > 100)
         throw new Error("Group name must be 100 characters or less");
-      await groupDb.renameGroup(db, id, newName);
+      await groupDb.renameGroup(db, gridId, id, newName);
       console.log("[svelte-gridlite-views] Renamed group:", id, "→", newName);
     },
 
     async updateGroupIcon(id: string, icon: string | null): Promise<void> {
-      await groupDb.updateGroupIcon(db, id, icon);
+      await groupDb.updateGroupIcon(db, gridId, id, icon);
     },
 
     async deleteGroup(id: string): Promise<void> {
       // FK ON DELETE SET NULL handles ungrouping views
-      await groupDb.deleteGroup(db, id);
+      await groupDb.deleteGroup(db, gridId, id);
       console.log("[svelte-gridlite-views] Deleted group:", id);
     },
 
     async reorderGroups(orderedIds: string[]): Promise<void> {
-      await groupDb.reorderGroups(db, orderedIds);
+      await groupDb.reorderGroups(db, gridId, orderedIds);
       console.log("[svelte-gridlite-views] Reordered groups");
     },
 
@@ -262,7 +262,7 @@ export function initViewStore(
       viewId: string,
       groupId: string | null,
     ): Promise<void> {
-      await groupDb.moveViewToGroup(db, viewId, groupId);
+      await groupDb.moveViewToGroup(db, gridId, viewId, groupId);
       console.log(
         "[svelte-gridlite-views] Moved view",
         viewId,

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { runViewMigrations } from "./migrations.js";
+import { updateView } from "./views.js";
+import { config } from "../../tests/helpers.js";
 import { memoryDb } from "../../tests/helpers.js";
 
 async function columns(
@@ -46,14 +48,12 @@ describe("runViewMigrations", () => {
 
   // #8 (S0 Finding 2): the last_used index used to be created before the
   // ADD COLUMN that adds last_used, so this threw on a kit-created table.
-  it(
-    "extends a views table that svelte-gridlite-kit created first (kit migrations 1–4)",
-    async () => {
-      const db = await memoryDb();
-      // The shape svelte-gridlite-kit's pglite adapter leaves after its
-      // migration 4 (packages/pglite/src/migrations.ts): no usage, width,
-      // page-size or group columns, and the key (grid_id, id).
-      await db.exec(`
+  it("extends a views table that svelte-gridlite-kit created first (kit migrations 1–4)", async () => {
+    const db = await memoryDb();
+    // The shape svelte-gridlite-kit's pglite adapter leaves after its
+    // migration 4 (packages/pglite/src/migrations.ts): no usage, width,
+    // page-size or group columns, and the key (grid_id, id).
+    await db.exec(`
       CREATE TABLE _gridlite_views (
         id TEXT NOT NULL,
         grid_id TEXT NOT NULL,
@@ -72,18 +72,27 @@ describe("runViewMigrations", () => {
         PRIMARY KEY (grid_id, id)
       );
     `);
-      await runViewMigrations(db);
-      expect(await columns(db, "_gridlite_views")).toEqual(
-        expect.arrayContaining([
-          "aggregate_filters",
-          "usage_count",
-          "last_used",
-          "original_query",
-          "column_widths",
-          "page_size",
-          "group_id",
-        ]),
-      );
-    },
-  );
+    await runViewMigrations(db);
+    expect(await columns(db, "_gridlite_views")).toEqual(
+      expect.arrayContaining([
+        "aggregate_filters",
+        "usage_count",
+        "last_used",
+        "original_query",
+        "column_widths",
+        "page_size",
+        "group_id",
+      ]),
+    );
+
+    // Columns only the kit uses survive an sgv update.
+    await db.query(
+      `INSERT INTO _gridlite_views (id, grid_id, name, aggregate_filters) VALUES ('v', 'g', 'x', '[{"column":"n"}]')`,
+    );
+    await updateView(db, "g", "v", { name: "y", config: config() });
+    const kept = await db.query<{ aggregate_filters: unknown }>(
+      `SELECT aggregate_filters FROM _gridlite_views WHERE id = 'v'`,
+    );
+    expect(kept.rows[0].aggregate_filters).toEqual([{ column: "n" }]);
+  });
 });

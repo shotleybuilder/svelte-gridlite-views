@@ -56,9 +56,9 @@ describe("groups CRUD", () => {
   it("renames, sets the icon and reorders", async () => {
     const a = await createGroup(db, "g", { name: "A" });
     const b = await createGroup(db, "g", { name: "B" });
-    await renameGroup(db, a.id, "A2");
-    await updateGroupIcon(db, a.id, "folder");
-    await reorderGroups(db, [b.id, a.id]);
+    await renameGroup(db, "g", a.id, "A2");
+    await updateGroupIcon(db, "g", a.id, "folder");
+    await reorderGroups(db, "g", [b.id, a.id]);
     expect(await groupNames("g")).toEqual(["B", "A2"]);
     expect(await groupNameExists(db, "g", "A2", a.id)).toBe(false);
   });
@@ -66,10 +66,55 @@ describe("groups CRUD", () => {
   it("moves a view into a group, and ungroups it when the group is deleted", async () => {
     const group = await createGroup(db, "g", { name: "A" });
     const view = await saveView(db, "g", { name: "v", config: config() });
-    await moveViewToGroup(db, view.id, group.id);
-    expect((await loadView(db, view.id))?.groupId).toBe(group.id);
-    await deleteGroup(db, group.id);
-    expect((await loadView(db, view.id))?.groupId).toBeUndefined();
+    await moveViewToGroup(db, "g", view.id, group.id);
+    expect((await loadView(db, "g", view.id))?.groupId).toBe(group.id);
+    await deleteGroup(db, "g", group.id);
+    expect((await loadView(db, "g", view.id))?.groupId).toBeUndefined();
     expect(await getGroupCount(db, "g")).toBe(0);
+  });
+});
+
+// #7: group writes act only on the caller's grid's groups, and a view moves
+// only into a group of its own grid.
+describe("groups are scoped by grid", () => {
+  async function group(id: string) {
+    const r = await db.query<{
+      name: string;
+      icon: string | null;
+      sort_order: number;
+    }>(
+      `SELECT name, icon, sort_order FROM _gridlite_view_groups WHERE id = $1`,
+      [id],
+    );
+    return r.rows[0];
+  }
+
+  it("ignores rename, icon, reorder and delete from another grid", async () => {
+    const a = await createGroup(db, "g", { name: "A" });
+    const b = await createGroup(db, "g", { name: "B" });
+    await renameGroup(db, "h", a.id, "Z");
+    await updateGroupIcon(db, "h", a.id, "folder");
+    await reorderGroups(db, "h", [b.id, a.id]);
+    await deleteGroup(db, "h", a.id);
+    expect(await group(a.id)).toEqual({ name: "A", icon: null, sort_order: 0 });
+    expect((await group(b.id)).sort_order).toBe(1);
+  });
+
+  it("refuses to move a view into another grid's group", async () => {
+    const theirs = await createGroup(db, "h", { name: "Theirs" });
+    const view = await saveView(db, "g", { name: "v", config: config() });
+    await expect(moveViewToGroup(db, "g", view.id, theirs.id)).rejects.toThrow(
+      /not found in this grid/,
+    );
+    expect((await loadView(db, "g", view.id))?.groupId).toBeUndefined();
+  });
+
+  it("refuses to move another grid's view", async () => {
+    const mine = await createGroup(db, "g", { name: "Mine" });
+    const view = await saveView(db, "h", { name: "v", config: config() });
+    await expect(moveViewToGroup(db, "g", view.id, mine.id)).rejects.toThrow(
+      /not found in this grid/,
+    );
+    expect((await loadView(db, "h", view.id))?.groupId).toBeUndefined();
   });
 });

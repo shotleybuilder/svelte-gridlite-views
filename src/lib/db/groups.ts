@@ -46,8 +46,8 @@ export async function createGroup(
   );
 
   const result = await db.query<ViewGroupRow>(
-    `SELECT * FROM _gridlite_view_groups WHERE id = $1`,
-    [id],
+    `SELECT * FROM _gridlite_view_groups WHERE grid_id = $1 AND id = $2`,
+    [gridId, id],
   );
 
   return rowToGroup(result.rows[0]);
@@ -55,55 +55,74 @@ export async function createGroup(
 
 export async function renameGroup(
   db: PGliteWithLive,
+  gridId: string,
   id: string,
   newName: string,
 ): Promise<void> {
   await db.query(
-    `UPDATE _gridlite_view_groups SET name = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-    [newName, id],
+    `UPDATE _gridlite_view_groups SET name = $1, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $2 AND id = $3`,
+    [newName, gridId, id],
   );
 }
 
 export async function updateGroupIcon(
   db: PGliteWithLive,
+  gridId: string,
   id: string,
   icon: string | null,
 ): Promise<void> {
   await db.query(
-    `UPDATE _gridlite_view_groups SET icon = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-    [icon, id],
+    `UPDATE _gridlite_view_groups SET icon = $1, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $2 AND id = $3`,
+    [icon, gridId, id],
   );
 }
 
 export async function deleteGroup(
   db: PGliteWithLive,
+  gridId: string,
   id: string,
 ): Promise<void> {
   // FK ON DELETE SET NULL handles ungrouping views automatically
-  await db.query(`DELETE FROM _gridlite_view_groups WHERE id = $1`, [id]);
+  await db.query(
+    `DELETE FROM _gridlite_view_groups WHERE grid_id = $1 AND id = $2`,
+    [gridId, id],
+  );
 }
 
 export async function reorderGroups(
   db: PGliteWithLive,
+  gridId: string,
   orderedIds: string[],
 ): Promise<void> {
   for (let i = 0; i < orderedIds.length; i++) {
     await db.query(
-      `UPDATE _gridlite_view_groups SET sort_order = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-      [i, orderedIds[i]],
+      `UPDATE _gridlite_view_groups SET sort_order = $1, updated_at = CURRENT_TIMESTAMP WHERE grid_id = $2 AND id = $3`,
+      [i, gridId, orderedIds[i]],
     );
   }
 }
 
+/**
+ * Move a view into a group, or out of any group with `groupId` null.
+ * Both must belong to `gridId`; otherwise nothing changes and it throws.
+ */
 export async function moveViewToGroup(
   db: PGliteWithLive,
+  gridId: string,
   viewId: string,
   groupId: string | null,
 ): Promise<void> {
-  await db.query(
-    `UPDATE _gridlite_views SET group_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
-    [groupId, viewId],
+  const result = await db.query(
+    `UPDATE _gridlite_views SET group_id = $1, updated_at = CURRENT_TIMESTAMP
+		 WHERE grid_id = $2 AND id = $3
+		   AND ($1::text IS NULL OR EXISTS (
+		     SELECT 1 FROM _gridlite_view_groups WHERE grid_id = $2 AND id = $1
+		   ))`,
+    [groupId, gridId, viewId],
   );
+  if (!result.affectedRows) {
+    throw new Error("View or group not found in this grid");
+  }
 }
 
 export async function groupNameExists(
