@@ -9,7 +9,7 @@ user-invocable: true
 ## Install
 
 ```bash
-pnpm add @shotleybuilder/svelte-gridlite-views
+pnpm add @shotleybuilder/svelte-gridlite-views @shotleybuilder/svelte-gridlite-kit
 pnpm add @electric-sql/pglite   # only if views live in PGLite
 ```
 
@@ -135,4 +135,4 @@ export default defineConfig({
 3. **Not waiting for `waitForReady()`** — views aren't loaded until the storage's init (for PGLite, the migrations) and the first load are done
 4. **Forgetting the `live` extension** (PGLite) — `pgliteViewStorage` requires `PGliteWithLive`
 5. **Not calling `destroy()`** — the storage's watch (live queries, the storage listener) leaks if not cleaned up
-6. **Passing `db` straight to `initViewStore`** — still works in 0.3.x with a deprecation warning; pass `pgliteViewStorage(db)`
+6. **Passing `db` straight to `initViewStore`** — removed in 0.4.0 (it throws); pass `pgliteViewStorage(db)`

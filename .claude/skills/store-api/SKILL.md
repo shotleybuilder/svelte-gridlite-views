@@ -29,7 +29,7 @@ Returns a `ViewStoreBundle`, whose `gridId` is the id passed in (since 0.3.0; `V
 
 Init runs the storage's `init` (for PGLite, the migrations), loads the grid's views and groups, then follows the storage's `watch`. Multiple grids get independent stores.
 
-**Deprecated:** `initViewStore(db, gridId)` with a PGLite instance still works in 0.3.x: it wraps `db` in `pgliteViewStorage` and logs a one-time warning. It is removed in 0.4.0.
+**Removed in 0.4.0:** `initViewStore(db, gridId)` with a PGLite instance. It now throws `initViewStore needs a ViewStorage…`: pass `pgliteViewStorage(db)`.
 
 ## ViewStorage
 
@@ -57,12 +57,15 @@ interface ViewStorage {
   reorderGroups(gridId, orderedIds: string[]): Promise<void>; // sortOrder = index; unknown ids ignored
   moveViewToGroup(gridId, viewId, groupId: string | null): Promise<void>;
 
-  loadColumnState?(gridId, viewId?): Promise<ColumnStateEntry[]>;  // [] when none
-  saveColumnState?(gridId, columns: ColumnStateEntry[], viewId?): Promise<void>;
+  // Required since 0.4.0; the same calls as svelte-gridlite-kit's QueryAdapter.
+  loadColumnState(gridId, viewId?): Promise<ColumnStateEntry[]>;  // [] when none; by position (nulls last), then name
+  saveColumnState(gridId, columns: ColumnStateEntry[], viewId?): Promise<void>; // replaces; one entry per column name
 }
 ```
 
-`ColumnStateEntry` is `{ name, visible, width, position, label }`, the same shape as svelte-gridlite-kit's.
+`ColumnStateEntry` is svelte-gridlite-kit's own type (`@shotleybuilder/svelte-gridlite-kit/adapter`): `{ name, visible, width, position, label }`. Without `viewId`, the calls read and write the grid's own state. A view's state needs no saved view of that id, and `deleteView` removes it.
+
+`config.aggregateFilters` (since 0.4.0) is optional: a storage reads an empty list back as absent.
 
 **What a storage must enforce, atomically** (so concurrent calls can't pass a limit), with these messages:
 
@@ -82,11 +85,11 @@ interface ViewStorage {
 
 | | `pgliteViewStorage(db)` | `localStorageViewStorage(prefix = 'gridlite-views')` |
 |---|---|---|
-| Keeps | `_gridlite_views`, `_gridlite_view_groups` (shared with svelte-gridlite-kit) | One JSON document per grid under `<prefix>:v1:<grid id>` |
+| Keeps | `_gridlite_views`, `_gridlite_view_groups`, `_gridlite_column_state` (the first and last shared with svelte-gridlite-kit's PGLite adapter) | One JSON document per grid under `<prefix>:v1:<grid id>` |
 | `init` | Runs `runViewMigrations(db)` | Throws `localStorage is not available` if it isn't |
 | `watch` | Live queries on both tables, so writes from the kit or other code show | The window `storage` event, so other tabs' writes show |
-| Column state | None: a PGLite grid keeps it with svelte-gridlite-kit's adapter | Yes, in the grid's document |
-| Atomic by | One SQL statement per write | A synchronous read-check-write per call; across tabs the last write wins |
+| Column state | In svelte-gridlite-kit's `_gridlite_column_state`, as its adapter keeps it (the grid's own under `view_id = '__default__'`), so the kit and the views see the same state (since 0.4.0) | In the grid's document |
+| Atomic by | One SQL statement per write (a column-state save: one transaction) | A synchronous read-check-write per call; across tabs the last write wins |
 | Failures | — | An unreadable document reads as empty and refuses writes (`Saved views for this grid are unreadable (key …)`); a full quota gives `Saved views could not be stored: …` |
 
 To copy views between storages, use `moveViews` (see the Recipes skill).

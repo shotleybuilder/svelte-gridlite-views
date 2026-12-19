@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Saved views use svelte-gridlite-kit's own types, and every storage keeps column state, PGLite's included, so the kit's HTTP adapter can persist through a `ViewStorage` (kit#70). The removals 0.3.0 announced are made. Breaking: svelte-gridlite-kit is a peer dependency now; see Changed and Removed (#13).
+
+### Added
+
+- `pgliteViewStorage` keeps column state, in svelte-gridlite-kit's `_gridlite_column_state` table. The table is created if missing, with the kit's shape, and read and written as the kit's PGLite adapter does it (the grid's own state is `view_id = '__default__'`). A grid and its views over one database share the same column state. Deleting a view deletes its column state, in the same statement (#13).
+- `ViewConfig.aggregateFilters?: AggregateFilter[]`: the grid's HAVING filters on grouped rows. PGLite stores them in `_gridlite_views.aggregate_filters`, the kit's column, which the migrations add if it's missing. An empty list reads back as absent (#13).
+- The kit's types, re-exported: `FilterNode`, `FilterGroup`, `FilterOperator`, `AggregateFilter`, `AggregateFilterOperator` and `AggregateFunction`, beside `FilterCondition`, `FilterLogic`, `SortConfig`, `GroupConfig` and `AggregationConfig` (#13).
+
+### Changed
+
+- **Peer dependency:** `@shotleybuilder/svelte-gridlite-kit` `^0.14.0 || ^1.0.0-rc.1`, required. The package imports only its types, but its `.d.ts` files need it (#13).
+- The filter, sort, group and aggregate types are the kit's own, no longer copies, which had drifted. Breaking for types only; stored configs don't change (#13):
+  - `ViewConfig.filters` is `FilterNode[]`: conditions and nested groups (`{ id, logic, children }`), as the grid's filter builder makes them;
+  - `FilterCondition.operator` is the kit's `FilterOperator` union, not `string`, and conditions may carry `valueColumn` and `intervalOffset`;
+  - `AggregationConfig` may carry `alias`.
+- `ColumnStateEntry` is the kit's type (`@shotleybuilder/svelte-gridlite-kit/adapter`), re-exported (#13).
+- `ViewStorage.loadColumnState` and `saveColumnState` are required, with the same signatures as the kit's `QueryAdapter`. `loadColumnState` sorts by `position` (nulls last), then name. `saveColumnState` replaces the state, keeping one entry per column name. An app's own storage must add them (#13).
+- `moveViews` always copies column state: the grid's own, if the target has none, and each copied view's (#13).
+
+### Removed
+
+- `initViewStore(db, gridId)` with a PGLite instance, deprecated in 0.3.0. It now throws `initViewStore needs a ViewStorage…`: pass `pgliteViewStorage(db)` (#13).
+- `ViewSidebar`'s 0.2 colour variables (`--sidebar-bg`, `--text-primary`, `--hover-bg`…), deprecated in 0.3.0. Set the `--gl-*` tokens; the Components guide maps each old variable to its token. `--sidebar-font` stays (#13).
+
 ## [0.3.0] - 2026-12-18
 
 Saved views no longer need PGLite: the view store runs over a storage interface, with PGLite, localStorage or your own storage behind it. The components theme with svelte-gridlite-kit's `--gl-*` tokens (dark mode) and no longer need Tailwind. Breaking for code that imported the low-level db functions, or that relied on the store not enforcing its limits; see Changed and Removed. `initViewStore(db, gridId)` still works, deprecated.

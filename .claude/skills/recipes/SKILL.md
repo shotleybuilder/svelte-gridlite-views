@@ -32,6 +32,7 @@ On PGLite, both libraries share a single instance (`pgliteViewStorage(db)`); on 
       filterLogic: gridState.filterLogic ?? 'and',
       sorting: gridState.sorting ?? [],
       grouping: gridState.grouping ?? [],
+      aggregateFilters: gridState.aggregateFilters ?? [],
       columnVisibility: gridState.columnVisibility ?? {},
       columnOrder: gridState.columnOrder ?? [],
       columnWidths: gridState.columnSizing ?? {},
@@ -245,7 +246,7 @@ const result = await moveViews(from, to, ['browse', 'glossary']);
 - **Name clashes:** a group whose name `to` already has is merged into that group. A view whose name `to` already has (including views stored before 0.3 that share a name) is saved as `Name (2)`, `Name (3)`…
 - **The default** is copied only if `to` has none for that grid.
 - **A refusal** (a limit) is recorded in that grid's `errors`, and stops the rest of that grid. The other grids go on.
-- **Column state** is copied when both storages keep it. `pgliteViewStorage` doesn't: a PGLite grid's column state stays with svelte-gridlite-kit's adapter.
+- **Column state:** the grid's own is copied only if `to` has none for that grid; each copied view's goes with it. `pgliteViewStorage` keeps it in svelte-gridlite-kit's `_gridlite_column_state` (since 0.4.0).
 - **`from` is never changed.** Delete the old data yourself when you're ready.
 
 ## Your Own Storage
@@ -271,10 +272,11 @@ Rules your storage must keep:
 - **Not found:** `updateView`, `setDefaultView`, `renameGroup`, `updateGroupIcon` and `moveViewToGroup` throw on an unknown id. `touchView`, `deleteView` and `deleteGroup` do nothing.
 - **Store records as given:** ids and timestamps come from the caller. `insertView` stores `isDefault` as false, and `insertGroup` assigns the next `sortOrder`.
 - **`deleteGroup`** ungroups its views. **`deleteView`** removes the view's column state and, if it was the default, leaves none.
+- **Column state** (required since 0.4.0): `loadColumnState` returns `[]` when none is saved, sorted by position (nulls last) then name; `saveColumnState` replaces the state, keeping one entry per column name.
+- **Aggregate filters:** an empty `config.aggregateFilters` reads back as absent.
 - **Optional:**
   - `init` (setup, awaited once);
-  - `watch` (call `onChange` when another writer changes the grid);
-  - `loadColumnState`/`saveColumnState`.
+  - `watch` (call `onChange` when another writer changes the grid).
 
 The store refreshes from the storage after every write, so `watch` only matters for changes made elsewhere.
 

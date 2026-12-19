@@ -9,11 +9,11 @@ Save and restore table view configurations (filters, sorting, columns) for Svelt
 ## Installation
 
 ```bash
-pnpm add @shotleybuilder/svelte-gridlite-views
+pnpm add @shotleybuilder/svelte-gridlite-views @shotleybuilder/svelte-gridlite-kit
 pnpm add @electric-sql/pglite   # only for pgliteViewStorage
 ```
 
-Peer dependencies: Svelte 5, and PGLite `>=0.5.0 <0.7.0` (optional since 0.3.0: needed only for `pgliteViewStorage`).
+Peer dependencies: Svelte 5; svelte-gridlite-kit `^0.14.0 || ^1.0.0-rc.1` (since 0.4.0: views use the kit's filter, sort, group and column-state types, imported as types only); and PGLite `>=0.5.0 <0.7.0` (optional since 0.3.0: needed only for `pgliteViewStorage`).
 
 ## Quick Start
 
@@ -112,15 +112,15 @@ This library includes structured skill files in `.claude/skills/` optimised for 
 
 ### Theming
 
-The three components read svelte-gridlite-kit's `--gl-*` custom properties (`--gl-bg`, `--gl-text`, `--gl-border`, `--gl-accent`…), with today's light colours as fallbacks. One map on `:root` themes the grid and the views alike, and the kit's `.gridlite-dark` class works too. They style themselves with scoped CSS and don't need your Tailwind. The token list and the deprecated 0.2 sidebar variables are in the [Components guide](.claude/skills/components/SKILL.md#theming-dark-mode).
+The three components read svelte-gridlite-kit's `--gl-*` custom properties (`--gl-bg`, `--gl-text`, `--gl-border`, `--gl-accent`…), with today's light colours as fallbacks. One map on `:root` themes the grid and the views alike, and the kit's `.gridlite-dark` class works too. They style themselves with scoped CSS and don't need your Tailwind. The token list, and how 0.2's sidebar variables (removed in 0.4.0) map to the tokens, are in the [Components guide](.claude/skills/components/SKILL.md#theming-dark-mode).
 
 ### Store Factory
 
 ```typescript
 initViewStore(storage: ViewStorage, gridId: string): ViewStoreBundle
-/** @deprecated since 0.3.0, removed in 0.4.0: pass pgliteViewStorage(db) */
-initViewStore(db: PGliteWithLive, gridId: string): ViewStoreBundle
 ```
+
+`initViewStore(db, gridId)` with a PGLite instance was removed in 0.4.0 and now throws: pass `pgliteViewStorage(db)`.
 
 Returns grid-scoped reactive stores + CRUD actions. See [Store API guide](.claude/skills/store-api/SKILL.md).
 
@@ -137,13 +137,13 @@ A broken rule rejects the action with a message such as `View limit reached (50 
 ### Storage
 
 ```typescript
-pgliteViewStorage(db: PGliteWithLive): ViewStorage   // the _gridlite_views tables; init runs the migrations
+pgliteViewStorage(db: PGliteWithLive): ViewStorage   // the _gridlite_* tables; init runs the migrations
 localStorageViewStorage(prefix = 'gridlite-views'): ViewStorage  // one JSON document per grid
 moveViews(from: ViewStorage, to: ViewStorage, gridIds: string[]): Promise<MoveResult>
 runViewMigrations(db)                                // idempotent PGLite schema setup
 ```
 
-A `ViewStorage` keeps views, groups and (optionally) column state, keyed by grid id. Implement it to keep views elsewhere, such as on your server; it must enforce the limits and unique names. `moveViews` copies a grid's views from one storage to another, for apps leaving PGLite. See the [Store API guide](.claude/skills/store-api/SKILL.md#viewstorage) and the [Recipes](.claude/skills/recipes/SKILL.md).
+A `ViewStorage` keeps views, groups and column state, keyed by grid id. Its column-state calls are those of svelte-gridlite-kit's `QueryAdapter`. Implement it to keep views elsewhere, such as on your server; it must enforce the limits and unique names. `moveViews` copies a grid's views from one storage to another, for apps leaving PGLite. See the [Store API guide](.claude/skills/store-api/SKILL.md#viewstorage) and the [Recipes](.claude/skills/recipes/SKILL.md).
 
 The raw db functions (`saveView(db, …)`, `loadViews(db, …)`, the group functions) and the row types `ViewRow` and `ViewGroupRow` were removed in 0.3.0.
 
@@ -151,7 +151,10 @@ The raw db functions (`saveView(db, …)`, `loadViews(db, …)`, the group funct
 
 ```typescript
 SavedView, SavedViewInput, ViewConfig, ViewStoreBundle, ViewActions,
-FilterCondition, FilterLogic, SortConfig, GroupConfig, AggregationConfig,
+// svelte-gridlite-kit's own types, re-exported:
+FilterNode, FilterCondition, FilterGroup, FilterOperator, FilterLogic,
+SortConfig, GroupConfig, AggregationConfig, AggregateFunction,
+AggregateFilter, AggregateFilterOperator,
 ViewGroup, ViewGroupInput, GroupActions,
 ViewStorage, ViewUpdates, GroupRecord, ColumnStateEntry, MoveResult
 ```

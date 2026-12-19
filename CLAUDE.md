@@ -53,24 +53,25 @@ UI Components (Svelte)
     ↕ (events/props)
 Svelte Stores (a cache per grid: refreshed after each write and on the storage's watch)
     ↕ (ViewStorage)
-pgliteViewStorage ── SQL + live queries ── PGLite tables (_gridlite_views, _gridlite_view_groups) ── IndexedDB
+pgliteViewStorage ── SQL + live queries ── PGLite tables (_gridlite_views, _gridlite_view_groups, kit's _gridlite_column_state) ── IndexedDB
 localStorageViewStorage ── one JSON document per grid (<prefix>:v1:<gridId>)
 the app's own ViewStorage (e.g. its server)
 ```
 
 ### Key Files
 
-- **`src/lib/stores/view-store.ts`** - Core: `initViewStore(storage, gridId)` factory returning grid-scoped store bundle with reactive stores + CRUD actions + group actions; also the deprecated `(db, gridId)` overload
+- **`src/lib/stores/view-store.ts`** - Core: `initViewStore(storage, gridId)` factory returning grid-scoped store bundle with reactive stores + CRUD actions + group actions
 - **`src/lib/storage/types.ts`** - `ViewStorage`, the interface every storage implements, and the rules it must keep
 - **`src/lib/storage/rules.ts`** - The rules over an in-memory grid document, and `docStorage()`, which localStorage (and the test reference) build on
 - **`src/lib/storage/pglite.ts`**, **`local.ts`**, **`move.ts`** - `pgliteViewStorage`, `localStorageViewStorage`, `moveViews`
 - **`src/lib/db/views.ts`** - SQL for the _gridlite_views table (internal since 0.3.0; `pgliteViewStorage` calls it)
 - **`src/lib/db/groups.ts`** - SQL for the _gridlite_view_groups table (internal since 0.3.0)
+- **`src/lib/db/columns.ts`** - SQL for svelte-gridlite-kit's _gridlite_column_state table, as the kit's adapter reads and writes it (internal; since 0.4.0)
 - **`src/lib/db/migrations.ts`** - Schema DDL + idempotent migration runner
 - **`src/lib/components/ViewSelector.svelte`** - Dropdown for selecting/renaming/deleting views
 - **`src/lib/components/ViewSidebar.svelte`** - Persistent sidebar panel for browsing/managing views (alternative to ViewSelector)
 - **`src/lib/components/SaveViewModal.svelte`** - Modal for saving new views
-- **`src/lib/types.ts`** - All TypeScript interfaces
+- **`src/lib/types.ts`** - All TypeScript interfaces; the filter, sort, group and aggregate types are svelte-gridlite-kit's (type-only imports from `@shotleybuilder/svelte-gridlite-kit/types`), re-exported
 - **`src/lib/index.ts`** - Public API exports
 
 ### Key Design Differences from svelte-table-views-tanstack
@@ -105,7 +106,7 @@ Components accept `viewStore: ViewStoreBundle` as a prop:
 <SaveViewModal {viewStore} bind:open={showModal} config={currentConfig} on:save={handler} />
 ```
 
-Styling: scoped CSS only (no Tailwind in the components), and every colour is `var(--gl-<token>, <light colour>)` with svelte-gridlite-kit's token names. In ViewSidebar, the 0.2 variable comes first (deprecated, removed in 0.4.0). `src/tests/theme.test.ts` scans for this.
+Styling: scoped CSS only (no Tailwind in the components), and every colour is `var(--gl-<token>, <light colour>)` with svelte-gridlite-kit's token names. ViewSidebar's 0.2 colour variables were removed in 0.4.0. `src/tests/theme.test.ts` scans for this.
 
 ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable — same `viewStore` prop, same `viewSelected` event. The sidebar also supports persisted group management (create/rename/delete groups, drag-and-drop views between groups).
 
@@ -113,6 +114,8 @@ ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable �
 
 - **`_gridlite_views`** - View definitions with JSONB config columns, optional `group_id` FK
 - **`_gridlite_view_groups`** - Group definitions (name, icon, sort_order) scoped by grid_id
+- **`_gridlite_column_state`** - svelte-gridlite-kit's table, created if missing with the kit's exact shape: one row per (grid_id, view_id, column_name); the grid's own state is `view_id = '__default__'`. Keep its shape in step with the kit's migrations (`~/Desktop/svelte-gridlite-kit/packages/pglite/src/migrations.ts`)
+- `_gridlite_views.aggregate_filters` (JSONB) is the kit's column too; views store `config.aggregateFilters` there since 0.4.0
 
 ### Validation Rules
 
@@ -126,6 +129,7 @@ ViewSelector (dropdown) and ViewSidebar (persistent panel) are interchangeable �
 ## Peer Dependencies
 
 - `svelte: ^5.0.0`
+- `@shotleybuilder/svelte-gridlite-kit: ^0.14.0 || ^1.0.0-rc.1`, required: types only (`/types`, `/adapter`); nothing in `src/lib` imports the kit at runtime: keep it so. Dev dependency pinned to 1.0.0-rc.1.
 - `@electric-sql/pglite: >=0.5.0 <0.7.0`, optional (`peerDependenciesMeta`): needed only for `pgliteViewStorage`. The same range as svelte-gridlite-kit's pglite adapter; tests run on 0.5. Nothing in `src/lib` imports PGLite at runtime (type imports only): keep it so.
 
 ## SSR Safety

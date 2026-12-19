@@ -264,9 +264,9 @@ Views can be dragged between groups using native HTML5 drag-and-drop:
 - **Without a mouse**: each view row in a group or Ungrouped has a "Move to group" button listing the other groups (and Ungrouped); picking one moves the view and fires `viewMoved`, as a drop does
 - **Fallback groups** (the `groups` prop) aren't stored, so they take no drops and show no move or reorder controls
 
-### Deprecated sidebar variables
+### From 0.2's sidebar variables
 
-0.2's sidebar-only variables still work in 0.3.x. Each is read before its `--gl-*` token, and they are removed in 0.4.0. Map `--gl-*` instead:
+0.2's sidebar-only colour variables were deprecated in 0.3 and removed in 0.4.0: `ViewSidebar` no longer reads them. If your app still sets them, map the `--gl-*` tokens instead:
 
 | 0.2 variable | `--gl-*` token |
 |---|---|
@@ -330,13 +330,16 @@ What gets saved with each view:
 
 ```typescript
 interface ViewConfig {
-  filters: FilterCondition[];
+  filters: FilterNode[];          // conditions and nested groups (since 0.4.0)
   filterLogic: 'and' | 'or';
   sorting: SortConfig[];
   grouping: GroupConfig[];
+  aggregateFilters?: AggregateFilter[]; // HAVING filters on grouped rows (since 0.4.0)
   columnVisibility: Record<string, boolean>;
   columnOrder: string[];
   columnWidths: Record<string, number>;
   pageSize?: number;
 }
 ```
+
+The filter, sort, group and aggregate types are svelte-gridlite-kit's own, re-exported by this package, so a config passes to and from the grid without mapping.
