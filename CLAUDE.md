@@ -63,6 +63,7 @@ the app's own ViewStorage (e.g. its server)
 - **`src/lib/stores/view-store.ts`** - Core: `initViewStore(storage, gridId)` factory returning grid-scoped store bundle with reactive stores + CRUD actions + group actions
 - **`src/lib/storage/types.ts`** - `ViewStorage`, the interface every storage implements, and the rules it must keep
 - **`src/lib/storage/rules.ts`** - The rules over an in-memory grid document, and `docStorage()`, which localStorage (and the test reference) build on
+- **`src/lib/storage/index.ts`** - The `./storage` subpath entry (since 0.4.1): the storages and their types, no components, so plain Node can import them. Never import a component into it: `pnpm package` runs `scripts/development/check-node-entry.mjs`, which loads it in plain Node by package self-reference and round-trips both storages
 - **`src/lib/storage/pglite.ts`**, **`local.ts`**, **`move.ts`** - `pgliteViewStorage`, `localStorageViewStorage`, `moveViews`
 - **`src/lib/db/views.ts`** - SQL for the _gridlite_views table (internal since 0.3.0; `pgliteViewStorage` calls it)
 - **`src/lib/db/groups.ts`** - SQL for the _gridlite_view_groups table (internal since 0.3.0)

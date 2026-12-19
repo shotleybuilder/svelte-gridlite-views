@@ -35,6 +35,8 @@ Init runs the storage's `init` (for PGLite, the migrations), loads the grid's vi
 
 The store runs over a `ViewStorage` (since 0.3.0). Each method is keyed by grid id, returns a promise and never reaches another grid. The caller (the store) makes ids and timestamps.
 
+**From plain Node** (since 0.4.1): `@shotleybuilder/svelte-gridlite-views/storage` exports `pgliteViewStorage`, `localStorageViewStorage`, `moveViews`, `runViewMigrations` and the storage types (`ViewStorage`, `ViewUpdates`, `GroupRecord`, `ColumnStateEntry`, `MoveResult`, `SavedView`, `ViewConfig`, `ViewGroup`). It has no components, so scripts, servers and tests without the Svelte plugin can load it. The root entry exports the same names too.
+
 ```typescript
 interface ViewStorage {
   init?(): Promise<void>;                                     // e.g. migrations; awaited once

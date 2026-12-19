@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A component-free entry point, `@shotleybuilder/svelte-gridlite-views/storage`. It exports `pgliteViewStorage`, `localStorageViewStorage`, `moveViews`, `runViewMigrations` and the storage types, so plain Node (scripts, servers, tests without the Svelte plugin) can import them. The root entry, which also loads the components, is unchanged. `pnpm package` checks the entry in plain Node (#14).
+
 ## [0.4.0] - 2026-12-19
 
 Saved views use svelte-gridlite-kit's own types, and every storage keeps column state, PGLite's included, so the kit's HTTP adapter can persist through a `ViewStorage` (kit#70). The removals 0.3.0 announced are made. Breaking: svelte-gridlite-kit is a peer dependency now; see Changed and Removed (#13).

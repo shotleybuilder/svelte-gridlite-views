@@ -145,6 +145,12 @@ runViewMigrations(db)                                // idempotent PGLite schema
 
 A `ViewStorage` keeps views, groups and column state, keyed by grid id. Its column-state calls are those of svelte-gridlite-kit's `QueryAdapter`. Implement it to keep views elsewhere, such as on your server; it must enforce the limits and unique names. `moveViews` copies a grid's views from one storage to another, for apps leaving PGLite. See the [Store API guide](.claude/skills/store-api/SKILL.md#viewstorage) and the [Recipes](.claude/skills/recipes/SKILL.md).
 
+**Outside Svelte** (since 0.4.1): the root entry also exports the components, so plain Node (scripts, servers, tests without the Svelte plugin) can't load it. Import the storages from `/storage` instead. It exports the four functions above and the storage types, and no components:
+
+```typescript
+import { pgliteViewStorage, localStorageViewStorage, moveViews } from '@shotleybuilder/svelte-gridlite-views/storage';
+```
+
 The raw db functions (`saveView(db, …)`, `loadViews(db, …)`, the group functions) and the row types `ViewRow` and `ViewGroupRow` were removed in 0.3.0.
 
 ### Types

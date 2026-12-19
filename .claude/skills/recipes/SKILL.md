@@ -251,7 +251,7 @@ const result = await moveViews(from, to, ['browse', 'glossary']);
 
 ## Your Own Storage
 
-To keep views elsewhere, such as on your server, implement `ViewStorage` (full interface in the Store API skill):
+To keep views elsewhere, such as on your server, implement `ViewStorage` (full interface in the Store API skill). Server code and Node tests import the types and the shipped storages from `@shotleybuilder/svelte-gridlite-views/storage`, which has no Svelte components (since 0.4.1):
 
 ```typescript
 import type { ViewStorage } from '@shotleybuilder/svelte-gridlite-views';
