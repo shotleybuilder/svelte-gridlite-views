@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
 Saved views use svelte-gridlite-kit's own types, and every storage keeps column state, PGLite's included, so the kit's HTTP adapter can persist through a `ViewStorage` (kit#70). The removals 0.3.0 announced are made. Breaking: svelte-gridlite-kit is a peer dependency now; see Changed and Removed (#13).
 
 ### Added
@@ -174,7 +176,8 @@ For apps that share a PGLite database with svelte-gridlite-kit's pglite adapter,
 - Stores are prop-based (not global) — each grid gets its own `ViewStoreBundle`
 - Consumer provides the PGLite instance; the library does not create its own database
 
-[Unreleased]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/shotleybuilder/svelte-gridlite-views/releases/tag/v0.2.2
 [0.2.0]: https://github.com/shotleybuilder/svelte-gridlite-views/compare/v0.1.0...v0.2.0
