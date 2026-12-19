@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Saved views use svelte-gridlite-kit's own types, and every storage keeps column state, PGLite's included, so the kit's HTTP adapter can persist through a `ViewStorage` (kit#70). The removals 0.3.0 announced are made. Breaking: svelte-gridlite-kit is a peer dependency now; see Changed and Removed (#13).
 
+### Known issue
+
+- On a database first set up by views 0.0.1 or 0.1.0, `pgliteViewStorage`'s `init` fails with `column "grid_id" does not exist`. Those versions created their own `_gridlite_column_state`, without `grid_id` (#3), and the new table creation skips it. Drop that table before init: nothing ever read it. Databases from 0.2.0 on are fine. The Store API guide has the details.
+
 ### Added
 
 - `pgliteViewStorage` keeps column state, in svelte-gridlite-kit's `_gridlite_column_state` table. The table is created if missing, with the kit's shape, and read and written as the kit's PGLite adapter does it (the grid's own state is `view_id = '__default__'`). A grid and its views over one database share the same column state. Deleting a view deletes its column state, in the same statement (#13).

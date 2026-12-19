@@ -94,6 +94,8 @@ interface ViewStorage {
 | Atomic by | One SQL statement per write (a column-state save: one transaction) | A synchronous read-check-write per call; across tabs the last write wins |
 | Failures | — | An unreadable document reads as empty and refuses writes (`Saved views for this grid are unreadable (key …)`); a full quota gives `Saved views could not be stored: …` |
 
+**Known issue (0.4.0 on):** a database first set up by views **0.0.1 or 0.1.0** (March 2026) still holds those versions' own `_gridlite_column_state`, which has no `grid_id` (#3). `pgliteViewStorage`'s `init` then fails with `column "grid_id" does not exist`, and the store never becomes ready. Databases set up by 0.2.0 or later, and new ones, are fine. Fix such a database before init: nothing ever read that table, so `DROP TABLE _gridlite_column_state` (or rename it, to keep its rows) and the migrations create the kit's table.
+
 To copy views between storages, use `moveViews` (see the Recipes skill).
 
 ## Reactive Stores

@@ -71,6 +71,7 @@ svelte-gridlite-kit's HTTP adapter (kit#70) needs a `ViewStorage` that uses the 
 |---|---|---|---|---|---|
 | 1 | Major | Process | Work began from a peer session's brief, without a plan, a plan review or this doc. Jason flagged it; the plan was written after the build, for review. | Take | This doc and the plan |
 | 2 | Major | 0.3 plan | The 0.3 plan and its review didn't compare views' type copies with core, so `ViewConfig.filters` was flat `FilterCondition[]` with `operator: string`, while core has nested `FilterNode[]` with an operator union. Types only; stored data was fine. | Take | `types.ts` on the kit's types |
+| 4 | Major (found after close) | Migrations | On a database from views 0.0.1/0.1.0, whose own `_gridlite_column_state` has no `grid_id` (#3, March), `init` fails (`column "grid_id" does not exist`, reproduced on 0.4.1). The plan didn't check the table's history. | Parked: docs only (Jason, 2026-12-19). The only known users (sertantai-compliance from 0.2.1; sertantai-legal, whose `initSchema` drops that table) are unaffected | CHANGELOG [0.4.0] Known issue; Store API guide |
 | 3 | Nit | Shared table | An `updateView` from views now overwrites `_gridlite_views.aggregate_filters` from the config. 0.3 left kit-only values in place. | Take: intended, since views owns the field now | CHANGELOG, migration test |
 
 ## Agent use
