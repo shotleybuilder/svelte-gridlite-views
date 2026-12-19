@@ -16,10 +16,10 @@ The root entry re-exports the Svelte components, so plain Node (scripts, servers
 
 ## Todo
 
-- ⬜ Build: `src/lib/storage/index.ts`, the `./storage` export, and the Node check in `pnpm package`.
-- ⬜ Test: the check passes, and goes red when a component is imported into the entry.
-- ⬜ Docs: README, store-api and recipes skills, CLAUDE.md, CHANGELOG.
-- ⬜ Verify: check, test:run, lint, package, build locally; CI green.
+- ✅ Build: `src/lib/storage/index.ts`, the `./storage` export, and the Node check in `pnpm package` (`79d82f3`).
+- ✅ Test: the check passes; with `ViewSelector.svelte` exported from the entry it fails (`ERR_UNKNOWN_FILE_EXTENSION`), `pnpm package` exit 1.
+- ✅ Docs: README, store-api and recipes skills, CLAUDE.md, CHANGELOG (`154b5ad`).
+- ✅ Verify: check, lint, package, build clean; test:run 179/179 on Node 24 (and through the hooks); CI green on `b12bfa8`.
 - ⬜ Close: 0.4.1 release steps up to publish; after Jason publishes, message sgk; close #14.
 
 ## Pass rule (fixed)
