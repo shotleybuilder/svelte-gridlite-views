@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { runViewMigrations } from "./migrations.js";
-import { updateView } from "./views.js";
+import { loadView, updateView } from "./views.js";
 import { config } from "../../tests/helpers.js";
 import { memoryDb } from "../../tests/helpers.js";
 
@@ -85,14 +85,56 @@ describe("runViewMigrations", () => {
       ]),
     );
 
-    // Columns only the kit uses survive an sgv update.
+    // aggregate_filters is the kit's column, and views' too since 0.4 (#13):
+    // a view the kit stored reads with its aggregate filters.
+    const agg = [
+      { id: "h", function: "count", operator: "greater_than", value: 1 },
+    ];
     await db.query(
-      `INSERT INTO _gridlite_views (id, grid_id, name, aggregate_filters) VALUES ('v', 'g', 'x', '[{"column":"n"}]')`,
+      `INSERT INTO _gridlite_views (id, grid_id, name, aggregate_filters) VALUES ('v', 'g', 'x', $1::jsonb)`,
+      [JSON.stringify(agg)],
+    );
+    expect((await loadView(db, "g", "v"))?.config.aggregateFilters).toEqual(
+      agg,
     );
     await updateView(db, "g", "v", { name: "y", config: config() });
-    const kept = await db.query<{ aggregate_filters: unknown }>(
-      `SELECT aggregate_filters FROM _gridlite_views WHERE id = 'v'`,
-    );
-    expect(kept.rows[0].aggregate_filters).toEqual([{ column: "n" }]);
+    expect(
+      (await loadView(db, "g", "v"))?.config.aggregateFilters,
+    ).toBeUndefined();
+  });
+
+  it("creates svelte-gridlite-kit's column state table (#13)", async () => {
+    const db = await memoryDb();
+    await runViewMigrations(db);
+    expect(await columns(db, "_gridlite_column_state")).toEqual([
+      "column_name",
+      "grid_id",
+      "label",
+      "position",
+      "view_id",
+      "visible",
+      "width",
+    ]);
+  });
+
+  it("adds label to a column state table from the kit's migration 1 (#13)", async () => {
+    const db = await memoryDb();
+    await db.exec(`
+      CREATE TABLE _gridlite_column_state (
+        grid_id TEXT NOT NULL,
+        view_id TEXT NOT NULL DEFAULT '__default__',
+        column_name TEXT NOT NULL,
+        visible BOOLEAN DEFAULT true,
+        width INTEGER,
+        position INTEGER,
+        PRIMARY KEY (grid_id, view_id, column_name)
+      );
+      INSERT INTO _gridlite_column_state (grid_id, column_name, width)
+        VALUES ('g', 'a', 80);
+    `);
+    await runViewMigrations(db);
+    expect(await columns(db, "_gridlite_column_state")).toContain("label");
+    const kept = await db.query(`SELECT * FROM _gridlite_column_state`);
+    expect(kept.rows).toHaveLength(1);
   });
 });

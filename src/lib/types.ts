@@ -8,39 +8,44 @@
 
 import type { Readable, Writable } from "svelte/store";
 
-// ─── Filter & Sort ────────────────────────────────────────────────
+// ─── Filter, Sort, Group (svelte-gridlite-kit's own types) ───────
 
-export interface FilterCondition {
-  id: string;
-  field: string;
-  operator: string;
-  value: unknown;
-}
+import type {
+  AggregateFilter,
+  FilterLogic,
+  FilterNode,
+  GroupConfig,
+  SortConfig,
+} from "@shotleybuilder/svelte-gridlite-kit/types";
 
-export type FilterLogic = "and" | "or";
-
-export interface SortConfig {
-  column: string;
-  direction: "asc" | "desc";
-}
-
-export interface GroupConfig {
-  column: string;
-  aggregations?: AggregationConfig[];
-}
-
-export interface AggregationConfig {
-  column: string;
-  function: "sum" | "avg" | "count" | "min" | "max";
-}
+export type {
+  AggregateFilter,
+  AggregateFilterOperator,
+  AggregateFunction,
+  AggregationConfig,
+  FilterCondition,
+  FilterGroup,
+  FilterLogic,
+  FilterNode,
+  FilterOperator,
+  GroupConfig,
+  SortConfig,
+} from "@shotleybuilder/svelte-gridlite-kit/types";
 
 // ─── View Config ──────────────────────────────────────────────────
 
+/**
+ * A view's grid state. The filter, sort, group and aggregate shapes are
+ * svelte-gridlite-kit's, so a config passes to and from the grid as is.
+ */
 export interface ViewConfig {
-  filters: FilterCondition[];
+  /** Conditions and nested groups, as the grid's filter builder makes them. */
+  filters: FilterNode[];
   filterLogic: FilterLogic;
   sorting: SortConfig[];
   grouping: GroupConfig[];
+  /** HAVING filters on grouped rows; absent means none. */
+  aggregateFilters?: AggregateFilter[];
   columnVisibility: Record<string, boolean>;
   columnOrder: string[];
   columnWidths: Record<string, number>;

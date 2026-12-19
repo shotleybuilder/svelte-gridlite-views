@@ -191,6 +191,9 @@ importers:
       '@eslint/js':
         specifier: ^9.0.0
         version: 9.39.5
+      '@shotleybuilder/svelte-gridlite-kit':
+        specifier: 1.0.0-rc.1
+        version: 1.0.0-rc.1(svelte@5.61.1(@typescript-eslint/types@8.76.0))
       '@sveltejs/adapter-auto':
         specifier: ^3.0.0
         version: 3.3.1(@sveltejs/kit@2.70.4(@sveltejs/vite-plugin-svelte@5.1.1(supports-color@7.2.0)(svelte@5.61.1(@typescript-eslint/types@8.76.0))(vite@6.4.6(jiti@2.7.0)(lightningcss@1.33.0)))(svelte@5.61.1(@typescript-eslint/types@8.76.0))(typescript@5.9.3)(vite@6.4.6(jiti@2.7.0)(lightningcss@1.33.0)))
@@ -672,6 +675,11 @@ packages:
     resolution: {integrity: sha512-YYcodNoko0rmfbnCZIy5m9TXIHNy1c5AxtQBANLZqvUQCVY5EmV4rZNQes15IIk/xJg9ISV0FVie4IzdWTOe8Q==}
     cpu: [x64]
     os: [win32]
+
+  '@shotleybuilder/svelte-gridlite-kit@1.0.0-rc.1':
+    resolution: {integrity: sha512-+Ks7mwiAFQoJVnzv3Yae/ZOicTmvBD+mhZ9bnBmQL+QdXLVCYU2YYd4DlKxd5Yl6lHzO7lQ+6dPvrKvcbj4PpA==}
+    peerDependencies:
+      svelte: ^5.0.0
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -2271,6 +2279,10 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.71.1':
     optional: true
+
+  '@shotleybuilder/svelte-gridlite-kit@1.0.0-rc.1(svelte@5.61.1(@typescript-eslint/types@8.76.0))':
+    dependencies:
+      svelte: 5.61.1(@typescript-eslint/types@8.76.0)
 
   '@standard-schema/spec@1.1.0': {}
 

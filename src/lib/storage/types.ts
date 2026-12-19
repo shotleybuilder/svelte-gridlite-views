@@ -1,25 +1,17 @@
 /**
  * The storage interface the view store runs over (#6).
  *
- * A storage keeps saved views, view groups and (optionally) column state,
+ * A storage keeps saved views, view groups and column state,
  * keyed by grid id. The package ships two: `pgliteViewStorage(db)` and
  * `localStorageViewStorage(prefix)`. An app can pass its own, for example
  * to keep views on its server; it must enforce the rules below.
  */
 
+import type { ColumnStateEntry } from "@shotleybuilder/svelte-gridlite-kit/adapter";
 import type { SavedView, ViewGroup } from "../types.js";
 
-/**
- * One column's persisted state. Field for field the same as
- * svelte-gridlite-kit's `ColumnStateEntry`, so the two are interchangeable.
- */
-export interface ColumnStateEntry {
-  name: string;
-  visible: boolean;
-  width: number | null;
-  position: number | null;
-  label: string | null;
-}
+/** One column's persisted state: svelte-gridlite-kit's own type. */
+export type { ColumnStateEntry };
 
 /** The fields of a view `updateView` can change. */
 export type ViewUpdates = Partial<
@@ -30,7 +22,7 @@ export type ViewUpdates = Partial<
 export type GroupRecord = Omit<ViewGroup, "sortOrder" | "isCollapsed">;
 
 /**
- * Persistence for saved views and view groups.
+ * Persistence for saved views, view groups and column state.
  *
  * Every method is keyed by grid id; nothing reaches another grid. The
  * caller makes ids and timestamps. A storage enforces, atomically and with
@@ -97,12 +89,18 @@ export interface ViewStorage {
     groupId: string | null,
   ): Promise<void>;
 
-  /** The grid's column state, or a view's; `[]` when none is saved. */
-  loadColumnState?(
-    gridId: string,
-    viewId?: string,
-  ): Promise<ColumnStateEntry[]>;
-  saveColumnState?(
+  /**
+   * The grid's column state, or a view's; `[]` when none is saved. Sorted
+   * by `position` (nulls last), then by name. The same call as
+   * svelte-gridlite-kit's `QueryAdapter.loadColumnState`.
+   */
+  loadColumnState(gridId: string, viewId?: string): Promise<ColumnStateEntry[]>;
+  /**
+   * Replace the grid's column state, or a view's, with `columns`: one
+   * entry per column name (a later entry for a name wins). A view's state
+   * needs no saved view of that id, and goes when that view is deleted.
+   */
+  saveColumnState(
     gridId: string,
     columns: ColumnStateEntry[],
     viewId?: string,

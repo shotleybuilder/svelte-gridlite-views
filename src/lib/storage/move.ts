@@ -36,15 +36,16 @@ function freeName(name: string, taken: Set<string>): string {
 }
 
 /**
- * Copy each grid's groups, views, default and (when both storages keep
- * it) column state from `from` to `to`, keeping ids, group links, usage
- * and timestamps:
+ * Copy each grid's groups, views, default and column state from `from`
+ * to `to`, keeping ids, group links, usage and timestamps:
  * - a group whose id `to` already has is skipped; one whose name it
  *   already has is merged (its views go to the existing group);
  * - a view whose id `to` already has is skipped; one whose name it
  *   already has is renamed `Name (2)`, `Name (3)`…;
  * - the default is copied only when `to` has none for the grid (setting
- *   it gives that view the move's time as its `updatedAt`).
+ *   it gives that view the move's time as its `updatedAt`);
+ * - the grid's own column state is copied only when `to` has none; each
+ *   copied view's goes with it.
  *
  * Rejects only if `from` can't be read; a refusal from `to` is recorded in
  * that grid's `errors` and the other grids go on. `from` is not changed.
@@ -159,19 +160,13 @@ async function moveGrid(
     await to.setDefaultView(gridId, source.defaultId);
   }
 
-  // Column state, when both storages keep it: the grid's own (if `to` has
-  // none) and each copied view's.
-  if (from.loadColumnState && to.loadColumnState && to.saveColumnState) {
-    const gridState = await from.loadColumnState(gridId);
-    if (
-      gridState.length > 0 &&
-      (await to.loadColumnState(gridId)).length === 0
-    ) {
-      await to.saveColumnState(gridId, gridState);
-    }
-    for (const viewId of copied) {
-      const state = await from.loadColumnState(gridId, viewId);
-      if (state.length > 0) await to.saveColumnState(gridId, state, viewId);
-    }
+  // Column state: the grid's own (if `to` has none) and each copied view's.
+  const gridState = await from.loadColumnState(gridId);
+  if (gridState.length > 0 && (await to.loadColumnState(gridId)).length === 0) {
+    await to.saveColumnState(gridId, gridState);
+  }
+  for (const viewId of copied) {
+    const state = await from.loadColumnState(gridId, viewId);
+    if (state.length > 0) await to.saveColumnState(gridId, state, viewId);
   }
 }

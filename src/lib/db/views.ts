@@ -6,7 +6,7 @@
  */
 
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
-import type { SavedView, SavedViewInput } from "../types.js";
+import type { SavedView, SavedViewInput, ViewConfig } from "../types.js";
 import type { ViewRow } from "./rows.js";
 import { VIEW_LIMIT } from "./limits.js";
 import { toIso, utcColumns } from "./timestamps.js";
@@ -33,6 +33,7 @@ export function rowToView(row: ViewRow): SavedView {
         typeof row.grouping === "string"
           ? JSON.parse(row.grouping)
           : row.grouping,
+      ...aggregateFilters(row.aggregate_filters),
       columnVisibility:
         typeof row.column_visibility === "string"
           ? JSON.parse(row.column_visibility)
@@ -56,6 +57,16 @@ export function rowToView(row: ViewRow): SavedView {
   };
 }
 
+/** The config's `aggregateFilters`, present only when there are some. */
+function aggregateFilters(
+  value: ViewRow["aggregate_filters"] | string | undefined,
+): Pick<ViewConfig, "aggregateFilters"> {
+  const list = typeof value === "string" ? JSON.parse(value) : value;
+  return Array.isArray(list) && list.length > 0
+    ? { aggregateFilters: list }
+    : {};
+}
+
 // ─── CRUD ─────────────────────────────────────────────────────────
 
 /**
@@ -75,10 +86,11 @@ export async function insertView(
     `INSERT INTO _gridlite_views
 			(id, grid_id, group_id, name, description, filters, filter_logic, sorting,
 			 grouping, column_visibility, column_order, column_widths, page_size,
-			 original_query, is_default, usage_count, last_used, created_at, updated_at)
+			 original_query, is_default, usage_count, last_used, created_at, updated_at,
+			 aggregate_filters)
 		 SELECT $1, $2, $16, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb,
 		        $10::jsonb, $11::jsonb, $12::int, $13, FALSE, $17::int,
-		        $18::timestamp, $14::timestamp, $19::timestamp
+		        $18::timestamp, $14::timestamp, $19::timestamp, $20::jsonb
 		 WHERE (SELECT COUNT(*) FROM _gridlite_views WHERE grid_id = $2) < $15
 		   AND NOT EXISTS (
 		     SELECT 1 FROM _gridlite_views WHERE grid_id = $2 AND name = $3
@@ -106,6 +118,7 @@ export async function insertView(
       view.usageCount ?? 0,
       view.lastUsed,
       view.updatedAt,
+      JSON.stringify(view.config.aggregateFilters ?? []),
     ],
   );
 
@@ -217,6 +230,8 @@ export async function updateView(
     params.push(JSON.stringify(updates.config.columnWidths ?? {}));
     setClauses.push(`page_size = $${paramIndex++}`);
     params.push(updates.config.pageSize ?? null);
+    setClauses.push(`aggregate_filters = $${paramIndex++}`);
+    params.push(JSON.stringify(updates.config.aggregateFilters ?? []));
   }
 
   if (setClauses.length === 0) return;
@@ -258,15 +273,19 @@ export async function updateView(
   }
 }
 
+/** Delete a view and its column state, in one statement. */
 export async function deleteView(
   db: PGliteWithLive,
   gridId: string,
   id: string,
 ): Promise<void> {
-  await db.query(`DELETE FROM _gridlite_views WHERE grid_id = $1 AND id = $2`, [
-    gridId,
-    id,
-  ]);
+  await db.query(
+    `WITH gone AS (
+		   DELETE FROM _gridlite_views WHERE grid_id = $1 AND id = $2
+		 )
+		 DELETE FROM _gridlite_column_state WHERE grid_id = $1 AND view_id = $2`,
+    [gridId, id],
+  );
 }
 
 export async function touchViewUsage(

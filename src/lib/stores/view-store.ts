@@ -9,7 +9,6 @@
 
 import { writable, derived, get } from "svelte/store";
 import type { Readable } from "svelte/store";
-import type { PGliteWithLive } from "@electric-sql/pglite/live";
 import type {
   SavedView,
   SavedViewInput,
@@ -20,7 +19,6 @@ import type {
   GroupActions,
 } from "../types.js";
 import type { ViewStorage } from "../storage/types.js";
-import { pgliteViewStorage } from "../storage/pglite.js";
 import { VIEW_LIMIT, NAME_MAX, DESCRIPTION_MAX } from "../db/limits.js";
 
 // ─── Validation (the storage enforces counts and name uniqueness) ──
@@ -69,52 +67,26 @@ function recentOf(views: SavedView[]): SavedView[] {
     .slice(0, RECENT_COUNT);
 }
 
-// ─── The deprecated PGLite overload ──────────────────────────────
-
-let warnedPglite = false;
-
-function isPglite(arg: unknown): arg is PGliteWithLive {
-  const live = (arg as { live?: { query?: unknown } } | null)?.live;
-  return typeof live?.query === "function";
-}
-
-function toStorage(arg: ViewStorage | PGliteWithLive): ViewStorage {
-  if (!isPglite(arg)) return arg;
-  if (!warnedPglite) {
-    warnedPglite = true;
-    console.warn(
-      "[svelte-gridlite-views] initViewStore(db, gridId) is deprecated: " +
-        "use initViewStore(pgliteViewStorage(db), gridId). " +
-        "The PGLite overload will be removed in 0.4.0.",
-    );
-  }
-  return pgliteViewStorage(arg);
-}
-
 /**
  * Initialize the view management system for a specific grid.
  * Call it once per grid instance, with the storage that keeps its views:
  * `pgliteViewStorage(db)`, `localStorageViewStorage()` or your own.
- *
- * Passing a PGLite instance directly still works for 0.3.x, with a warning.
  */
 export function initViewStore(
   storage: ViewStorage,
-  gridId: string,
-): ViewStoreBundle;
-/** @deprecated Use `initViewStore(pgliteViewStorage(db), gridId)`; removed in 0.4.0. */
-export function initViewStore(
-  db: PGliteWithLive,
-  gridId: string,
-): ViewStoreBundle;
-export function initViewStore(
-  storageOrDb: ViewStorage | PGliteWithLive,
   gridId: string,
 ): ViewStoreBundle {
   if (typeof window === "undefined") {
     throw new Error("svelte-gridlite-views requires a browser environment");
   }
-  const storage = toStorage(storageOrDb);
+  if (
+    typeof (storage as Partial<ViewStorage> | null)?.loadViews !== "function"
+  ) {
+    throw new TypeError(
+      "initViewStore needs a ViewStorage. For PGLite, pass pgliteViewStorage(db): " +
+        "initViewStore(db, gridId) was removed in 0.4.0.",
+    );
+  }
 
   // ─── Stores ───────────────────────────────────────────────────
 

@@ -5,7 +5,7 @@
  * can't interleave within a page. PGLite enforces the same rules in SQL.
  */
 
-import type { SavedView, ViewGroup } from "../types.js";
+import type { SavedView, ViewConfig, ViewGroup } from "../types.js";
 import type {
   ColumnStateEntry,
   GroupRecord,
@@ -37,6 +37,13 @@ export function byOrder(a: ViewGroup, b: ViewGroup): number {
   return a.sortOrder - b.sortOrder;
 }
 
+/** A copy of the config; no aggregate filters reads back as absent, as in PGLite. */
+function storedConfig(config: ViewConfig): ViewConfig {
+  const copy = structuredClone(config);
+  if (copy.aggregateFilters?.length === 0) delete copy.aggregateFilters;
+  return copy;
+}
+
 // ─── Views ────────────────────────────────────────────────────────
 
 function findView(doc: GridDoc, id: string): SavedView {
@@ -61,6 +68,7 @@ export function insertView(
   }
   const stored: SavedView = structuredClone({
     ...view,
+    config: storedConfig(view.config),
     gridId,
     isDefault: false,
   });
@@ -94,7 +102,7 @@ export function updateView(
   if (description !== undefined) {
     view.description = description.trim() || undefined;
   }
-  if (config !== undefined) view.config = structuredClone(config);
+  if (config !== undefined) view.config = storedConfig(config);
   if (originalQuery !== undefined) view.originalQuery = originalQuery;
   view.updatedAt = now();
 }
@@ -233,19 +241,31 @@ export function loadGroups(doc: GridDoc): ViewGroup[] {
 
 // ─── Column state ─────────────────────────────────────────────────
 
+/** By position, nulls last, then by name: PGLite's `ORDER BY` (and kit's). */
+export function byPosition(a: ColumnStateEntry, b: ColumnStateEntry): number {
+  if (a.position !== b.position) {
+    if (a.position === null) return 1;
+    if (b.position === null) return -1;
+    return a.position - b.position;
+  }
+  return byName(a, b);
+}
+
 export function loadColumnState(
   doc: GridDoc,
   viewId?: string,
 ): ColumnStateEntry[] {
-  return structuredClone(doc.columnState[viewId ?? ""] ?? []);
+  return structuredClone(doc.columnState[viewId ?? ""] ?? []).sort(byPosition);
 }
 
+/** Replace the state; one entry per column name, the last one given. */
 export function saveColumnState(
   doc: GridDoc,
   columns: ColumnStateEntry[],
   viewId?: string,
 ): void {
-  doc.columnState[viewId ?? ""] = structuredClone(columns);
+  const byColumn = new Map(columns.map((c) => [c.name, c]));
+  doc.columnState[viewId ?? ""] = structuredClone([...byColumn.values()]);
 }
 
 // ─── A storage over per-grid documents ───────────────────────────

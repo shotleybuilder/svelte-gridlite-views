@@ -1,7 +1,8 @@
 /**
  * PGLite Schema Migrations for svelte-gridlite-views
  *
- * Creates and extends the _gridlite_views and _gridlite_view_groups tables.
+ * Creates and extends the _gridlite_views and _gridlite_view_groups tables,
+ * and creates _gridlite_column_state with svelte-gridlite-kit's shape.
  * Designed to be idempotent — safe to run multiple times.
  *
  * If used alongside svelte-gridlite-kit (which creates the base tables),
@@ -64,6 +65,8 @@ export async function runViewMigrations(db: PGliteWithLive): Promise<void> {
     { column: "page_size", type: "INTEGER" },
     { column: "is_default", type: "BOOLEAN DEFAULT FALSE" },
     { column: "group_id", type: "TEXT" },
+    // svelte-gridlite-kit's name and type for the same thing (its migration 3)
+    { column: "aggregate_filters", type: "JSONB DEFAULT '[]'" },
   ];
 
   for (const { column, type } of extensionColumns) {
@@ -76,6 +79,31 @@ export async function runViewMigrations(db: PGliteWithLive): Promise<void> {
 			END $$
 		`);
   }
+
+  // Column state: svelte-gridlite-kit's table (its migrations 1 and 2), so
+  // the grid and the views over one database share it. The grid's own state
+  // is the row set with view_id '__default__'.
+  await db.query(`
+		CREATE TABLE IF NOT EXISTS _gridlite_column_state (
+			grid_id TEXT NOT NULL,
+			view_id TEXT NOT NULL DEFAULT '__default__',
+			column_name TEXT NOT NULL,
+			visible BOOLEAN DEFAULT true,
+			width INTEGER,
+			position INTEGER,
+			label TEXT,
+			PRIMARY KEY (grid_id, view_id, column_name)
+		)
+	`);
+
+  await db.query(`
+		ALTER TABLE _gridlite_column_state ADD COLUMN IF NOT EXISTS label TEXT
+	`);
+
+  await db.query(`
+		CREATE INDEX IF NOT EXISTS idx_gridlite_column_state_grid
+			ON _gridlite_column_state (grid_id)
+	`);
 
   // Indexes, after the columns they use exist: on a table svelte-gridlite-kit
   // created first, last_used is only added by the loop above (#8).

@@ -84,10 +84,27 @@ export function storageContract(
         description: "Described",
         originalQuery: "SELECT 1",
         config: config({
-          filters: [{ id: "f", field: "x", operator: "equals", value: 1 }],
+          filters: [
+            { id: "f", field: "x", operator: "equals", value: 1 },
+            {
+              id: "fg",
+              logic: "and",
+              children: [
+                { id: "f2", field: "y", operator: "in", value: ["p", "q"] },
+              ],
+            },
+          ],
           filterLogic: "or",
           sorting: [{ column: "x", direction: "desc" }],
           grouping: [{ column: "y" }],
+          aggregateFilters: [
+            {
+              id: "h",
+              function: "count",
+              operator: "greater_than",
+              value: 2,
+            },
+          ],
           columnVisibility: { z: false },
           columnOrder: ["x", "y"],
           columnWidths: { x: 99 },
@@ -176,15 +193,16 @@ export function storageContract(
       expect(views.filter((v) => v.isDefault).map((v) => v.id)).toEqual([b.id]);
       expect((await s.loadDefaultView("g"))?.id).toBe(b.id);
 
-      if (s.saveColumnState && s.loadColumnState) {
-        await s.saveColumnState("g", columns, b.id);
-      }
+      await s.saveColumnState("g", columns, b.id);
+      await s.saveColumnState("g", columns);
+      await s.saveColumnState("h", columns, b.id);
       await s.deleteView("g", b.id);
       expect(await s.loadDefaultView("g")).toBeNull();
       expect(await s.loadView("g", b.id)).toBeNull();
-      if (s.loadColumnState) {
-        expect(await s.loadColumnState("g", b.id)).toEqual([]);
-      }
+      expect(await s.loadColumnState("g", b.id)).toEqual([]);
+      // Only that view's state goes: not the grid's, not another grid's.
+      expect(await s.loadColumnState("g")).toEqual(columns);
+      expect(await s.loadColumnState("h", b.id)).toEqual(columns);
 
       await s.deleteView("g", "missing");
       await s.touchView("g", "missing");
@@ -301,14 +319,70 @@ export function storageContract(
       expect(await s.loadViews("g")).toHaveLength(50);
     });
 
-    it("column state, where implemented, round-trips per grid and per view", async () => {
-      if (!s.saveColumnState || !s.loadColumnState) return;
+    it("S13 column state round-trips per grid and per view; a save replaces", async () => {
       expect(await s.loadColumnState("g")).toEqual([]);
       await s.saveColumnState("g", columns);
       await s.saveColumnState("g", [columns[0]], "v1");
       expect(await s.loadColumnState("g")).toEqual(columns);
       expect(await s.loadColumnState("g", "v1")).toEqual([columns[0]]);
       expect(await s.loadColumnState("h")).toEqual([]);
+
+      await s.saveColumnState("g", [columns[1]]);
+      expect(await s.loadColumnState("g")).toEqual([columns[1]]);
+      await s.saveColumnState("g", [], "v1");
+      expect(await s.loadColumnState("g", "v1")).toEqual([]);
+    });
+
+    it("S13b column state reads sorted by position (nulls last), then name; one entry per name", async () => {
+      const col = (name: string, position: number | null) => ({
+        name,
+        visible: true,
+        width: null,
+        position,
+        label: null,
+      });
+      await s.saveColumnState("g", [
+        col("z", null),
+        col("b", 1),
+        col("a", null),
+        col("c", 0),
+        { ...col("b", 2), visible: false },
+      ]);
+      expect(await s.loadColumnState("g")).toEqual([
+        col("c", 0),
+        { ...col("b", 2), visible: false },
+        col("a", null),
+        col("z", null),
+      ]);
+    });
+
+    it("S14 no aggregate filters read back as absent", async () => {
+      const v = await s.insertView(
+        "g",
+        viewRecord({ config: config({ aggregateFilters: [] }) }),
+      );
+      expect((await s.loadView("g", v.id))?.config).not.toHaveProperty(
+        "aggregateFilters",
+      );
+      const agg = [
+        {
+          id: "h",
+          function: "sum" as const,
+          column: "n",
+          operator: "less_than" as const,
+          value: 10,
+        },
+      ];
+      await s.updateView("g", v.id, {
+        config: config({ aggregateFilters: agg }),
+      });
+      expect((await s.loadView("g", v.id))?.config.aggregateFilters).toEqual(
+        agg,
+      );
+      await s.updateView("g", v.id, { config: config() });
+      expect((await s.loadView("g", v.id))?.config).not.toHaveProperty(
+        "aggregateFilters",
+      );
     });
   });
 }

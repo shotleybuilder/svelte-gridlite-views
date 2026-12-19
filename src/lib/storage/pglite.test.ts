@@ -106,4 +106,30 @@ describe("pgliteViewStorage", { timeout: 30_000 }, () => {
       sorted.map((v) => v.name),
     );
   });
+
+  it("S7d column state is svelte-gridlite-kit's rows: the grid's under view_id '__default__'", async () => {
+    // As the kit's adapter writes it (packages/pglite/src/views.ts).
+    await db.query(
+      `INSERT INTO _gridlite_column_state (grid_id, view_id, column_name, visible, width, position, label)
+       VALUES ('g', '__default__', 'a', false, 90, 0, 'Aye'), ('g', 'v', 'b', true, NULL, NULL, NULL)`,
+    );
+    expect(await s.loadColumnState("g")).toEqual([
+      { name: "a", visible: false, width: 90, position: 0, label: "Aye" },
+    ]);
+    expect(await s.loadColumnState("g", "v")).toEqual([
+      { name: "b", visible: true, width: null, position: null, label: null },
+    ]);
+
+    await s.saveColumnState("g", [
+      { name: "c", visible: true, width: 50, position: 1, label: null },
+    ]);
+    const rows = await db.query<{ view_id: string; column_name: string }>(
+      `SELECT view_id, column_name FROM _gridlite_column_state
+       WHERE grid_id = 'g' ORDER BY view_id, column_name`,
+    );
+    expect(rows.rows).toEqual([
+      { view_id: "__default__", column_name: "c" },
+      { view_id: "v", column_name: "b" },
+    ]);
+  });
 });

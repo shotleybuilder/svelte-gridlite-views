@@ -29,7 +29,7 @@
 		pgliteViewStorage,
 		localStorageViewStorage
 	} from '$lib/index.js';
-	import type { ViewConfig, SavedView, ViewStoreBundle } from '$lib/types.js';
+	import type { FilterCondition, ViewConfig, SavedView, ViewStoreBundle } from '$lib/types.js';
 
 	// --- Sample Data ---
 	// Enforcement cases dataset with mixed column types for realistic filter/sort demos
@@ -156,7 +156,8 @@
 
 	// --- Table State ---
 	// These represent the current table configuration that gets saved/restored as views
-	let filters: Array<{ id: string; field: string; operator: string; value: unknown }> = [];
+	// The demo's filters are flat conditions; a saved view may hold groups too.
+	let filters: FilterCondition[] = [];
 	let sorting: Array<{ column: string; direction: 'asc' | 'desc' }> = [];
 	let columns = [...availableColumns];
 	let columnOrder = [...availableColumns];
@@ -251,7 +252,7 @@
 
 	// Applies a saved view's config to the table state
 	function applyViewConfig(view: SavedView) {
-		filters = view.config.filters;
+		filters = view.config.filters.filter((f): f is FilterCondition => !('children' in f));
 		sorting = view.config.sorting;
 
 		// Restore column order, validating against available columns

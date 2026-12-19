@@ -285,26 +285,12 @@ describe("store over ViewStorage (S9)", { timeout: 30_000 }, () => {
     vi.stubGlobal("window", {});
   });
 
-  it("S9a the deprecated initViewStore(db, id) still works and warns once", async () => {
-    // PGLite first: with a window present it takes the browser code path.
-    vi.unstubAllGlobals();
-    const pg = await memoryDb();
-    vi.stubGlobal("window", {});
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const a = initViewStore(pg, "a");
-    const b = initViewStore(pg, "b");
-    await a.actions.waitForReady();
-    await b.actions.waitForReady();
-    const v = await a.actions.save({ name: "Old style", config: config() });
-    expect(get(a.savedViews).map((x) => x.id)).toEqual([v.id]);
-    expect(get(b.savedViews)).toEqual([]);
-    const deprecations = warn.mock.calls.filter((c) =>
-      String(c[0]).includes("deprecated"),
+  it("S9a a PGLite instance in place of a storage is refused, naming pgliteViewStorage", () => {
+    // Shaped like PGLite with the live extension: no ViewStorage methods.
+    const pg = { query: async () => ({ rows: [] }), live: { query() {} } };
+    expect(() => initViewStore(pg as never, "a")).toThrow(
+      /pgliteViewStorage\(db\).*removed in 0\.4\.0/,
     );
-    expect(deprecations).toHaveLength(1);
-    expect(String(deprecations[0][0])).toContain("pgliteViewStorage(db)");
-    await a.destroy();
-    await b.destroy();
   });
 
   it("S9b recentViews: used in the last 7 days, newest first, at most 5", async () => {

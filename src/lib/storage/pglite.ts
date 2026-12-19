@@ -1,7 +1,7 @@
 /**
- * The PGLite storage: today's tables (_gridlite_views, _gridlite_view_groups)
- * and migrations behind the ViewStorage interface (#6). Column state stays
- * with svelte-gridlite-kit's PGLite adapter, so this storage has none.
+ * The PGLite storage: the tables _gridlite_views and _gridlite_view_groups,
+ * and svelte-gridlite-kit's _gridlite_column_state (#13), behind the
+ * ViewStorage interface (#6).
  */
 
 import type { PGliteWithLive } from "@electric-sql/pglite/live";
@@ -9,6 +9,7 @@ import type { ViewStorage } from "./types.js";
 import type { ViewGroupRow } from "../db/rows.js";
 import * as viewDb from "../db/views.js";
 import * as groupDb from "../db/groups.js";
+import * as columnDb from "../db/columns.js";
 import { VIEW_SELECT } from "../db/views.js";
 import { rowToGroup, GROUP_SELECT } from "../db/groups.js";
 import { runViewMigrations } from "../db/migrations.js";
@@ -112,5 +113,11 @@ export function pgliteViewStorage(db: PGliteWithLive): ViewStorage {
 
     moveViewToGroup: (gridId, viewId, groupId) =>
       groupDb.moveViewToGroup(db, gridId, viewId, groupId),
+
+    loadColumnState: (gridId, viewId) =>
+      columnDb.loadColumnState(db, gridId, viewId),
+
+    saveColumnState: (gridId, columns, viewId) =>
+      columnDb.saveColumnState(db, gridId, columns, viewId),
   };
 }

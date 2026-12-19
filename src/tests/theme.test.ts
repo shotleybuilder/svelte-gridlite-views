@@ -51,7 +51,7 @@ const KIT_TOKENS = new Set([
   "--gl-highlight",
 ]);
 
-/** ViewSidebar's own colour variables from 0.2.x: deprecated aliases now. */
+/** ViewSidebar's own colour variables from 0.2.x: deprecated in 0.3, removed in 0.4 (#13). */
 const SIDEBAR_ALIASES = [
   "--badge-bg",
   "--badge-text",
@@ -146,16 +146,11 @@ describe("theme tokens (#5)", () => {
   });
 
   it.each(SIDEBAR_ALIASES)(
-    "T4 ViewSidebar still reads %s, in front of a --gl-* token",
+    "T4 ViewSidebar no longer reads the 0.2 variable %s",
     (alias) => {
-      const text = source("ViewSidebar");
-      const uses = [
-        ...text.matchAll(new RegExp(`var\\(${alias},([^;]*)`, "g")),
-      ];
-      expect(uses.length).toBeGreaterThan(0);
-      for (const use of uses) {
-        expect(use[1].trim()).toMatch(/^var\(--gl-[\w-]+,/);
-      }
+      expect(source("ViewSidebar")).not.toMatch(
+        new RegExp(`var\\(${alias}[,)]`),
+      );
     },
   );
 });

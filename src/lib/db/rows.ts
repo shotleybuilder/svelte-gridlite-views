@@ -3,7 +3,12 @@
  * for _gridlite_views and _gridlite_view_groups.
  */
 
-import type { FilterCondition, GroupConfig, SortConfig } from "../types.js";
+import type {
+  AggregateFilter,
+  FilterNode,
+  GroupConfig,
+  SortConfig,
+} from "../types.js";
 
 export interface ViewRow {
   id: string;
@@ -12,10 +17,11 @@ export interface ViewRow {
   name: string;
   description: string | null;
   // JSONB columns: PGLite returns them parsed
-  filters: FilterCondition[];
+  filters: FilterNode[];
   filter_logic: string;
   sorting: SortConfig[];
   grouping: GroupConfig[];
+  aggregate_filters: AggregateFilter[] | null;
   column_visibility: Record<string, boolean>;
   column_order: string[];
   column_widths: Record<string, number>;
