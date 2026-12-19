@@ -1,14 +1,34 @@
 ---
 session: Kit types and column state
 type: feature
-status: active
+status: closed
 opened: 2026-12-19
+closed: 2026-12-19
+outcome: success
+summary: >-
+  0.4.0 published (latest). ViewConfig uses svelte-gridlite-kit's own types
+  (FilterNode[], aggregateFilters), with the kit as a required peer. Column state
+  is required on ViewStorage, and pgliteViewStorage keeps it in the kit's
+  _gridlite_column_state. initViewStore(db) and the 0.2 sidebar variables are
+  removed. The final ViewStorage and the differences from the brief were sent to
+  the kit session for kit#70.
+decisions:
+  - what: "Kit peer ^0.14.0 || ^1.0.0-rc.1, required"
+    why: "Both export ./types and ./adapter with every type used; the .d.ts files import the kit"
+    result: "Type-only imports; no runtime import of the kit"
+  - what: "PGLite column state in the kit's _gridlite_column_state"
+    why: "A grid and its views over one database see one state"
+    result: "The kit's shape and '__default__' convention; sort and dedupe pinned for every storage"
+lessons:
+  - Read the brief against the last plan's decisions before building, and open the session first; this one started without a plan.
+  - When keeping copies of another package's types, compare them with the source in review; the drift here was found only by the consumer.
+  - pnpm publish refuses a dirty tree; a stray uncommitted doc needs --no-git-checks or a stash.
 version: "0.4"
 plan: .claude/plans/2026-12-19-kit-types-column-state.md   # written after the build; not approved before it
 issue: "#13"
 ---
 
-# Session: Kit types and column state (ACTIVE)
+# Session: Kit types and column state (CLOSED)
 
 ## Problem
 
@@ -19,8 +39,8 @@ svelte-gridlite-kit's HTTP adapter (kit#70) needs a `ViewStorage` that uses the 
 - ✅ Build: the kit's types in `types.ts`; required column state in `ViewStorage`; PGLite column state in the kit's table; `aggregate_filters`; `moveViews`; the removals.
 - ✅ Test: contract S1, S3, S13, S13b, S14; PGLite S7d; migrations; store S9a; theme T4.
 - ✅ Docs: README, CHANGELOG (Unreleased), CLAUDE.md, the skills, the v0.4 roadmap.
-- ⬜ Verify: check, lint, package, build, test:run.
-- ⬜ Close: commit, then push and release on Jason's go; message the kit session with the final `ViewStorage`.
+- ✅ Verify: check, lint, package, build clean locally; test:run 151/151 locally (component file needs Node ≥22), and the full suite green in CI (Node 24) on `5c4b20f`…`d1c70a0` and `c448d7f`.
+- ✅ Close: pushed; v0.4.0 tagged; Jason published 0.4.0 (latest); the kit session messaged with the final `ViewStorage` and the differences from its brief; #13 closed.
 
 ## Pass rule (fixed)
 
@@ -57,3 +77,9 @@ svelte-gridlite-kit's HTTP adapter (kit#70) needs a `ViewStorage` that uses the 
 
 | Date | Agent | Model | Task | Tokens | Outcome |
 |---|---|---|---|---|---|
+
+## Outcome
+
+1. ✅ Local `pnpm check`, `lint`, `package` and `build` clean. Local `test:run`: 151/151, with the component file's Node 20 load failure the only error. CI (Node 24) green with every test, the component tests included.
+2. ✅ README, CHANGELOG ([0.4.0] - 2026-12-19), CLAUDE.md and the skills describe 0.4.0.
+3. ✅ Jason published 0.4.0; npm `latest` is 0.4.0.
